@@ -1,0 +1,28 @@
+prefix: "<dark_red>[Moderation]</dark_red> "
+
+general:
+  no-permission: "<red>Du hast keine Berechtigung dafür.</red>"
+  player-not-found: "<red>Spieler <yellow>{player}</yellow> war noch nie auf diesem Server.</red>"
+  invalid-duration: "<red>Ungültige Dauer: <yellow>{input}</yellow>\n<gray>Nutze Formate wie 2d1h, 30m, 45s oder 'perm'.</gray></red>"
+
+ban:
+  usage: "<red>Nutzung: <yellow>/ban <Spieler> <Dauer|perm> <Grund></yellow></red>"
+  self: "<red>Du kannst dich nicht selbst bannen.</red>"
+  already-banned: "<yellow>{player}</yellow> <red>ist bereits gebannt. <gray>(ID: {ban-id})</gray></red>"
+  success: "<green>✔ <yellow>{player}</yellow> wurde gebannt. <gold>(ID: {ban-id})</gold>\n<gray>   Dauer: {duration}\n   Grund: {reason}</gray></green>"
+  broadcast: "<dark_red>[Moderation]</dark_red> <yellow>{player}</yellow> <gray>wurde von</gray> <yellow>{banner}</yellow> <gray>für {duration} gebannt</gray> <gold>[ID: {ban-id}]</gold><gray>: {reason}</gray>"
+  kick: "<red>Du wurdest vom Server gebannt.\n<gray>Ban ID: <gold>{ban-id}</gold>\n<gray>Grund: <yellow>{reason}</yellow>\n<gray>Dauer: <yellow>{duration}</yellow>\n<gray>Gebannt von: <yellow>{banner}</yellow></red>"
+
+unban:
+  usage: "<red>Nutzung: <yellow>/unban <Spieler> <Grund></yellow></red>"
+  not-banned: "<red>Dieser Spieler ist nicht gebannt.</red>"
+  success: "<green>✔ <yellow>{player}</yellow> wurde entbannt. <gold>(ID: {ban-id})</gold>\n<gray>   Grund: {reason}</gray></green>"
+  broadcast: "<dark_red>[Moderation]</dark_red> <yellow>{player}</yellow> <gray>wurde von</gray> <yellow>{unbanner}</yellow> <gray>entbannt</gray> <gold>[ID: {ban-id}]</gold><gray>: {reason}</gray>"
+
+join:
+  unban-notice: "<green>Du wurdest vom Server entbannt.\n<gray>Ban ID: <gold>{ban-id}</gold>\n<gray>Grund: <yellow>{reason}</yellow>\n<gray>Entbannt von: <yellow>{unbanner}</yellow></green>"
+  expired-notice: ""
+
+kick:
+  banned: "<red>Du bist vom Server gebannt.\n<gray>Ban ID: <gold>{ban-id}</gold>\n<gray>Grund: <yellow>{reason}</yellow>\n<gray>Verbleibend: <yellow>{remaining}</yellow>\n<gray>Gebannt von: <yellow>{banner}</yellow>{appeal}</red>"
+  appeal-line: "\n<gray>Einspruch: <aqua><click:open_url:'{link}'>{link}</click></aqua></gray>"

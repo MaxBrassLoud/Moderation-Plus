@@ -1,0 +1,30 @@
+prefix: "<dark_red>[Moderation]</dark_red> "
+
+general:
+  no-permission: "<red>You don't have permission to do that.</red>"
+  player-not-found: "<red>Player <yellow>{player}</yellow> has never joined this server.</red>"
+  invalid-duration: "<red>Invalid duration: <yellow>{input}</yellow>\n<gray>Use formats like 2d1h, 30m, 45s or 'perm'.</gray></red>"
+
+ban:
+  usage: "<red>Usage: <yellow>/ban <player> <duration|perm> <reason></yellow></red>"
+  self: "<red>You cannot ban yourself.</red>"
+  already-banned: "<yellow>{player}</yellow> <red>is already banned. <gray>(ID: {ban-id})</gray></red>"
+  success: "<green>✔ <yellow>{player}</yellow> has been banned. <gold>(ID: {ban-id})</gold>\n<gray>   Duration: {duration}\n   Reason: {reason}</gray></green>"
+  broadcast: "<dark_red>[Moderation]</dark_red> <yellow>{player}</yellow> <gray>was banned by</gray> <yellow>{banner}</yellow> <gray>for {duration}</gray> <gold>[ID: {ban-id}]</gold><gray>: {reason}</gray>"
+  kick: "<red>You have been banned from the server.\n<gray>Ban ID: <gold>{ban-id}</gold>\n<gray>Reason: <yellow>{reason}</yellow>\n<gray>Duration: <yellow>{duration}</yellow>\n<gray>Banned by: <yellow>{banner}</yellow></red>"
+
+unban:
+  usage: "<red>Usage: <yellow>/unban <player> <reason></yellow></red>"
+  not-banned: "<red>That player is not banned.</red>"
+  success: "<green>✔ <yellow>{player}</yellow> has been unbanned. <gold>(ID: {ban-id})</gold>\n<gray>   Reason: {reason}</gray></green>"
+  broadcast: "<dark_red>[Moderation]</dark_red> <yellow>{player}</yellow> <gray>was unbanned by</gray> <yellow>{unbanner}</yellow> <gold>[ID: {ban-id}]</gold><gray>: {reason}</gray>"
+
+join:
+  # Shown when a player joins after being manually unbanned
+  unban-notice: "<green>You have been unbanned from this server.\n<gray>Ban ID: <gold>{ban-id}</gold>\n<gray>Reason: <yellow>{reason}</yellow>\n<gray>Unbanned by: <yellow>{unbanner}</yellow></green>"
+  # Shown when a player joins after their temporary ban expired (empty = no message)
+  expired-notice: ""
+
+kick:
+  banned: "<red>You are banned from this server.\n<gray>Ban ID: <gold>{ban-id}</gold>\n<gray>Reason: <yellow>{reason}</yellow>\n<gray>Remaining: <yellow>{remaining}</yellow>\n<gray>Banned by: <yellow>{banner}</yellow>{appeal}</red>"
+  appeal-line: "\n<gray>Appeal: <aqua><click:open_url:'{link}'>{link}</click></aqua></gray>"

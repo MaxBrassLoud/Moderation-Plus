@@ -1,0 +1,53 @@
+name: Moderation-Plus
+version: '${version}'
+main: de.maxbrassloud.moderationplus.ModerationPlusPlugin
+api-version: '1.21'
+authors: [MaxBrassLoud]
+description: '${description}'
+softdepend: [SimpleVoiceChat, Vault]
+commands:
+  adminmode: {description: Toggle administrator mode, permission: dmb.adminmode, aliases: [am]}
+  whitelist: {description: Manage the server whitelist, permission: dmb.whitelist}
+  vanish: {description: Toggle vanish, permission: dmb.vanish}
+  ban: {description: Ban a player, permission: dmb.ban}
+  unban: {description: Revoke a ban, permission: dmb.unban}
+  kick: {description: Kick a player, permission: dmb.kick}
+  warn: {description: Warn a player, permission: dmb.warn}
+  punish: {description: Apply an escalating punishment, permission: dmb.punish}
+  punishment: {description: Manage punishment definitions, permission: dmb.punishment}
+  mute: {description: Mute a player, permission: dmb.mute}
+  unmute: {description: Unmute a player, permission: dmb.unmute}
+  invsee: {description: View player inventories, permission: dmb.invsee}
+  link: {description: Link a Discord account, permission: dmb.link}
+  chatdelete: {description: Delete a chat message, permission: dmb.chat.moderate}
+  chattp: {description: Teleport to a chat sender, permission: dmb.chat.moderate}
+  setup: {description: Configure and control Discord and web services}
+permissions:
+  dmb.admin: {description: Full Moderation-Plus access, default: op, children: {dmb.whitelist.all: true, dmb.vanish.all: true, dmb.ban.all: true, dmb.kick: true, dmb.warn: true, dmb.punishment.all: true, dmb.mute: true, dmb.unmute: true, dmb.invsee: true, dmb.adminmode: true, dmb.chat.moderate: true, dmb.setup: true, dmb.webpermission: true}}
+  dmb.webpermission: {default: op}
+  dmb.setup: {description: Configure Discord and web services, default: op}
+  dmb.adminmode: {default: op}
+  dmb.invsee: {default: op}
+  dmb.link: {description: Link a Discord account to Minecraft, default: true}
+  dmb.mute: {default: op}
+  dmb.unmute: {default: op}
+  dmb.punishment: {default: op}
+  dmb.punishment.add: {default: op}
+  dmb.punishment.remove: {default: op}
+  dmb.punishment.list: {default: op}
+  dmb.punishment.reload: {default: op}
+  dmb.punishment.all: {default: op, children: {dmb.punishment.add: true, dmb.punishment.remove: true, dmb.punishment.list: true, dmb.punishment.reload: true, dmb.punishment: true}}
+  dmb.punish: {default: op}
+  dmb.kick: {default: op}
+  dmb.warn: {default: op}
+  dmb.whitelist: {default: op}
+  dmb.whitelist.bypass: {default: op}
+  dmb.whitelist.all: {default: op, children: {dmb.whitelist: true, dmb.whitelist.bypass: true}}
+  dmb.vanish: {default: op}
+  dmb.vanish.see: {default: op}
+  dmb.vanish.others: {default: op}
+  dmb.vanish.all: {default: op, children: {dmb.vanish: true, dmb.vanish.see: true, dmb.vanish.others: true}}
+  dmb.ban: {default: op}
+  dmb.unban: {default: op}
+  dmb.ban.all: {default: op, children: {dmb.ban: true, dmb.unban: true}}
+  dmb.chat.moderate: {default: op}
