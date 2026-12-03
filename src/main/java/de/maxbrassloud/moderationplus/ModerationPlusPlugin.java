@@ -18,6 +18,10 @@ import de.maxbrassloud.moderationplus.features.inventory.command.InvSeeCommand;
 import de.maxbrassloud.moderationplus.features.inventory.service.InventoryStoreManager;
 import de.maxbrassloud.moderationplus.features.link.command.LinkCommand;
 import de.maxbrassloud.moderationplus.features.link.service.AccountLinkManager;
+import de.maxbrassloud.moderationplus.features.maintenance.MaintenanceManager;
+import de.maxbrassloud.moderationplus.features.maintenance.MaintenanceBossBar;
+import de.maxbrassloud.moderationplus.features.maintenance.command.MaintenanceCommand;
+import de.maxbrassloud.moderationplus.features.maintenance.listener.MaintenanceMotdListener;
 import de.maxbrassloud.moderationplus.features.mute.command.MuteCommand;
 import de.maxbrassloud.moderationplus.features.mute.command.UnmuteCommand;
 import de.maxbrassloud.moderationplus.features.mute.listener.ChatListener;
@@ -48,6 +52,8 @@ public final class ModerationPlusPlugin extends JavaPlugin {
     private ModerationPlusServices services;
     private PunishmentMenu punishmentMenu;
     private ModeStatusBossBar modeStatusBossBar;
+    private MaintenanceManager maintenanceManager;
+    private MaintenanceBossBar maintenanceBossBar;
 
     @Override
     public void onEnable() {
@@ -57,6 +63,9 @@ public final class ModerationPlusPlugin extends JavaPlugin {
         // defaults (such as punishment escalation) are merged safely.
         getConfig().options().copyDefaults(true);
         saveConfig();
+        maintenanceBossBar = new MaintenanceBossBar(this);
+        maintenanceManager = new MaintenanceManager(this);
+        maintenanceManager.applyMotd();
         services = new ModerationPlusServices(this);
         modeStatusBossBar = new ModeStatusBossBar(this);
         if (!services.start()) {
@@ -73,6 +82,8 @@ public final class ModerationPlusPlugin extends JavaPlugin {
     public void onDisable() {
         if (services != null) services.stop();
         if (modeStatusBossBar != null) modeStatusBossBar.shutdown();
+        if (maintenanceManager != null) maintenanceManager.shutdown();
+        if (maintenanceBossBar != null) maintenanceBossBar.shutdown();
         getLogger().info("Moderation-Plus wurde deaktiviert.");
     }
 
@@ -93,6 +104,7 @@ public final class ModerationPlusPlugin extends JavaPlugin {
         register("chatdelete", new ChatDeleteCommand(this));
         register("chattp", new ChatTpCommand(this));
         register("setup", new SetupCommand(this));
+        register("maintenance", new MaintenanceCommand(this));
     }
 
     private void register(String name, org.bukkit.command.CommandExecutor executor) {
@@ -108,6 +120,7 @@ public final class ModerationPlusPlugin extends JavaPlugin {
         getServer().getPluginManager().registerEvents(new VanishJoinQuitListener(this), this);
         getServer().getPluginManager().registerEvents(new VanishProtectionListener(this), this);
         getServer().getPluginManager().registerEvents(new PlayerJoinListener(this), this);
+        getServer().getPluginManager().registerEvents(new MaintenanceMotdListener(this), this);
         getServer().getPluginManager().registerEvents(punishmentMenu, this);
     }
 
@@ -129,6 +142,8 @@ public final class ModerationPlusPlugin extends JavaPlugin {
     public WebSessionManager getWebSessionManager() { return services.webSessions(); }
     public WebPermissionManager getWebPermissionManager() { return services.webPermissions(); }
     public ModeStatusBossBar getModeStatusBossBar() { return modeStatusBossBar; }
+    public MaintenanceManager getMaintenanceManager() { return maintenanceManager; }
+    public MaintenanceBossBar getMaintenanceBossBar() { return maintenanceBossBar; }
     public boolean startDiscordBot() { return services.startDiscordBot(); }
     public boolean restartDiscordBot() { return services.restartDiscordBot(); }
     public boolean startWebServer() { return services.startWebServer(); }

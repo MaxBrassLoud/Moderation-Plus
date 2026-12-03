@@ -118,6 +118,8 @@
             transition: all 0.2s; letter-spacing: 1px;
         }
         .btn-logout:hover { border-color: var(--red); color: var(--red); }
+        .btn-dashboard { background: var(--surface2); border: 1px solid var(--border); color: var(--text); font-family: var(--mono); font-size: 11px; padding: 6px 12px; cursor: pointer; }
+        .btn-dashboard:hover { border-color: var(--accent); color: var(--accent2); }
 
         /* ─── LAYOUT ─── */
         .layout { display: grid; grid-template-columns: 320px 1fr; height: calc(100vh - 56px); }
@@ -189,6 +191,21 @@
 
         /* ─── MAIN PANEL ─── */
         .main-panel { overflow-y: auto; background: var(--bg); }
+        .dashboard { padding: 32px; max-width: 1180px; margin: 0 auto; }
+        .dashboard h1 { font-size: 28px; margin-bottom: 6px; }
+        .dashboard-sub { font-family: var(--mono); font-size: 12px; color: var(--muted); margin-bottom: 24px; }
+        .overview-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:12px; margin-bottom:28px; }
+        .overview-card { background:var(--surface); border:1px solid var(--border); padding:18px; }
+        .overview-label { font-family:var(--mono); font-size:10px; letter-spacing:1px; color:var(--muted); text-transform:uppercase; }
+        .overview-value { font-size:25px; font-weight:800; margin-top:7px; color:var(--accent2); }
+        .member-toolbar { display:flex; gap:12px; align-items:center; justify-content:space-between; margin-bottom:12px; flex-wrap:wrap; }
+        .member-search { background:var(--surface); border:1px solid var(--border); color:var(--text); padding:10px 12px; font-family:var(--mono); min-width:260px; }
+        .member-table { width:100%; border-collapse:collapse; background:var(--surface); border:1px solid var(--border); }
+        .member-table th,.member-table td { padding:12px; text-align:left; border-bottom:1px solid var(--border); font-family:var(--mono); font-size:12px; }
+        .member-table th { color:var(--muted); font-size:10px; letter-spacing:1px; text-transform:uppercase; }
+        .member-table tr { cursor:pointer; } .member-table tr:hover { background:var(--surface2); }
+        .member-name { display:flex; align-items:center; gap:9px; font-family:var(--sans) !important; font-weight:600; }
+        .member-name img { width:28px; height:28px; image-rendering:pixelated; }
 
         /* ─── EMPTY STATE ─── */
         .empty-state {
@@ -370,6 +387,7 @@
     <nav class="topbar">
         <div class="topbar-brand">DMB · Dashboard</div>
         <div class="topbar-right">
+            <button class="btn-dashboard" onclick="showDashboard()">ÜBERSICHT</button>
             <div class="live-badge">
                 <div class="live-dot"></div>
                 LIVE
@@ -421,6 +439,7 @@
                 <div>Spieler auswählen</div>
             </div>
             <div id="player-detail" style="display:none;"></div>
+            <div id="dashboard" style="display:none;"></div>
         </main>
     </div>
 </div>
@@ -453,6 +472,7 @@
     // FIX: cachedInv pro Spieler – nicht global ohne Reset
     let cachedInv       = null;
     let cachedInvUuid   = null;
+    let serverStatus    = null;
 
     // ═══════════════════════════════════════════════════
     //  INIT
@@ -481,6 +501,7 @@
         document.getElementById('user-name').textContent = user.username;
         document.getElementById('user-avatar').src = user.avatar;
         startRefresh();
+        showDashboard();
     }
 
     // ═══════════════════════════════════════════════════
@@ -516,16 +537,45 @@
 
             document.getElementById('online-count').textContent  = onlinePlayers.length  + ' online';
             document.getElementById('offline-count').textContent = offlinePlayers.length + ' offline';
+            if (document.getElementById('dashboard').style.display !== 'none') renderDashboard();
         } catch {}
     }
 
     function startRefresh() {
         fetchPlayers();
+        fetchStatus();
         refreshInterval = setInterval(() => {
             fetchPlayers();
             fetchDetailIfOpen();
         }, 2000);
     }
+
+    async function fetchStatus() {
+        try { const res = await fetch('/api/status', {credentials:'include'}); if (res.ok) { serverStatus = await res.json(); renderDashboard(); } } catch {}
+    }
+
+    function showDashboard() {
+        currentPlayer = null;
+        document.getElementById('empty-state').style.display = 'none';
+        document.getElementById('player-detail').style.display = 'none';
+        document.getElementById('dashboard').style.display = 'block';
+        renderSidebar(); renderDashboard();
+    }
+
+    function renderDashboard() {
+        const dashboard = document.getElementById('dashboard');
+        if (!dashboard || dashboard.style.display === 'none') return;
+        const status = serverStatus || {};
+        const members = [...onlinePlayers, ...offlinePlayers].sort((a,b) => Number(b.online) - Number(a.online) || a.name.localeCompare(b.name));
+        dashboard.innerHTML = `<div class="dashboard"><h1>Serververwaltung</h1><p class="dashboard-sub">${esc(status.motd || 'Serverdaten werden geladen…')}</p>
+          <div class="overview-grid"><div class="overview-card"><div class="overview-label">Online</div><div class="overview-value">${onlinePlayers.length} / ${status.maxPlayers ?? '—'}</div></div><div class="overview-card"><div class="overview-label">Bekannte Mitglieder</div><div class="overview-value">${members.length}</div></div><div class="overview-card"><div class="overview-label">Server-Version</div><div class="overview-value" style="font-size:13px">${esc(status.version || '—')}</div></div></div>
+          <div class="member-toolbar"><div><h2>Alle Mitglieder</h2><p class="dashboard-sub" style="margin:4px 0 0">Spieler auswählen, um Inventar und Moderation zu verwalten.</p></div><input class="member-search" id="member-search" oninput="filterMembers()" placeholder="Mitglied suchen…"></div>
+          <table class="member-table"><thead><tr><th>Mitglied</th><th>Status</th><th>Welt</th><th>Zuletzt gesehen</th></tr></thead><tbody id="member-rows">${memberRows(members)}</tbody></table></div>`;
+    }
+
+    function memberRows(members) { return members.length ? members.map(p => `<tr data-uuid="${esc(p.uuid)}" data-online="${p.online === true}" onclick="handleMemberClick(this)"><td class="member-name"><img src="${esc(p.skinUrl)}" alt="">${esc(p.name)}</td><td style="color:${p.online ? 'var(--green)' : 'var(--muted)'}">${p.online ? 'ONLINE' : 'OFFLINE'}</td><td>${esc(p.world || '—')}</td><td>${p.online ? 'Jetzt aktiv' : esc(formatLastSeen(p.lastSeen))}</td></tr>`).join('') : '<tr><td colspan="4">Noch keine Mitgliederdaten vorhanden.</td></tr>'; }
+    function filterMembers() { const q = document.getElementById('member-search').value.toLowerCase(); const members=[...onlinePlayers,...offlinePlayers].filter(p=>p.name.toLowerCase().includes(q)); document.getElementById('member-rows').innerHTML=memberRows(members); }
+    function handleMemberClick(el) { selectPlayer(el.dataset.uuid, el.dataset.online === 'true'); }
 
     // FIX: Nur wenn Spieler online ist live aktualisieren
     async function fetchDetailIfOpen() {
@@ -655,6 +705,7 @@
         // Detailansicht laden – zuerst Snapshot zeigen, dann Detail überschreiben
         document.getElementById('empty-state').style.display = 'none';
         document.getElementById('player-detail').style.display = 'block';
+        document.getElementById('dashboard').style.display = 'none';
         renderPlayerDetail(currentPlayer);
 
         try {
@@ -787,7 +838,6 @@
         </div>
       </div>
 
-      ${isOnline ? `
       <!-- Inventory -->
       <div class="inv-section">
         <div class="inv-tabs">
@@ -796,10 +846,10 @@
           <div class="inv-tab ${invTab==='armor'     ? 'active' : ''}" onclick="switchInvTab('armor',     event)">RÜSTUNG</div>
         </div>
         <div id="inv-content" style="margin-top:16px;"></div>
-      </div>` : ''}
+      </div>
     `;
 
-        if (isOnline) loadInventory(p.uuid);
+        loadInventory(p.uuid);
     }
 
     // FIX: updateDetailStats prüft ob Detail noch zum aktuellen Spieler gehört
@@ -884,13 +934,41 @@
       <div class="inv-container-label">${label}</div>
       <div class="inv-grid" style="grid-template-columns: repeat(${cols}, 40px)">
         ${items.map(slot => slot.empty
-            ? `<div class="inv-slot"></div>`
-            : `<div class="inv-slot filled" title="${esc(slot.displayName || slot.type)} ×${slot.amount}">
+            ? `<button class="inv-slot" data-slot="${slot.slot}" onclick="editInventorySlot(this)"></button>`
+            : `<button class="inv-slot filled" data-slot="${slot.slot}" data-type="${esc(slot.type)}" data-amount="${slot.amount}" onclick="editInventorySlot(this)" title="${esc(slot.displayName || slot.type)} ×${slot.amount}">
                 <div class="inv-slot-type">${abbrev(slot.type)}</div>
                 <div class="inv-slot-count">${slot.amount > 1 ? slot.amount : ''}</div>
-               </div>`
+               </button>`
         ).join('')}
-      </div>`;
+      </div><div style="font-family:var(--mono);font-size:10px;color:var(--muted);margin-top:10px">Slot anklicken, um ihn zu ändern oder zu leeren.</div>`;
+    }
+
+    function editInventorySlot(el) {
+        if (!currentPlayer) return;
+        const slot = Number(el.dataset.slot);
+        const type = el.dataset.type || 'AIR';
+        const amount = el.dataset.amount || 1;
+        openModal('Inventar-Slot bearbeiten', `
+          <div class="form-group"><label class="form-label">ITEM-ID</label><input class="form-input" id="item-type" value="${esc(type)}" placeholder="z. B. DIAMOND"></div>
+          <div class="form-group"><label class="form-label">MENGE (1–64)</label><input class="form-input" id="item-amount" type="number" min="1" max="64" value="${amount}"></div>
+          <p style="font-family:var(--mono);font-size:11px;color:var(--muted);line-height:1.5">Minecraft-Materialnamen verwenden, z. B. <code>DIAMOND_SWORD</code>. Mit „Leeren“ wird der Slot entfernt.</p>`, [
+            {label:'Abbrechen', onclick:'closeModal()', cls:''},
+            {label:'Leeren', onclick:`saveInventorySlot(${slot}, 'AIR', 1)`, cls:'danger'},
+            {label:'Speichern', onclick:`saveInventorySlot(${slot})`, cls:'blue'}
+        ]);
+    }
+
+    async function saveInventorySlot(slot, forcedType, forcedAmount) {
+        const type = forcedType || document.getElementById('item-type')?.value.trim().toUpperCase();
+        const amount = forcedAmount || Number(document.getElementById('item-amount')?.value);
+        if (!type) { toast('Bitte eine Item-ID angeben.', 'error'); return; }
+        closeModal();
+        try {
+            const res = await fetch('/api/inventory-update/' + currentPlayer.uuid, {method:'POST', credentials:'include', headers:{'Content-Type':'application/json'}, body:JSON.stringify({section:invTab === 'ender' ? 'enderchest' : invTab, slot, type, amount})});
+            const result = await res.json();
+            if (!res.ok || !result.success) { toast(result.error || 'Slot konnte nicht gespeichert werden.', 'error'); return; }
+            cachedInv = null; cachedInvUuid = null; await loadInventory(currentPlayer.uuid); toast('Inventar gespeichert.', 'success');
+        } catch { toast('Netzwerkfehler', 'error'); }
     }
 
     function abbrev(type) {

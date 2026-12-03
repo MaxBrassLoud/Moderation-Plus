@@ -50,6 +50,28 @@ language:
 
 whitelist-enabled: true
 
+# Wartungsmodus: Nur OPs oder Spieler mit dmb.maintenance.bypass dürfen beitreten.
+# Farben mit & und Zeilenumbrüche mit \n sind möglich.
+maintenance:
+  enabled: false
+  # Optionaler Unix-Zeitstempel. Wird durch /maintenance on <Dauer> gesetzt.
+  ends-at: null
+  # Wird beim tatsächlichen Beginn gesetzt und berechnet den Bossbar-Fortschritt.
+  started-at: null
+  # Wird durch /maintenance schedule <Start-in> gesetzt.
+  scheduled-at: null
+  scheduled-created-at: null
+  reason: "Kein Grund angegeben"
+  # Platzhalter: {reason} und {maintenance-time}
+  motd: "&c&lWartungsarbeiten &8| &f{reason}\\n&7Verbleibende Wartung: &f{maintenance-time}"
+  normal-motd: "&aMein Minecraft Server"
+  kick-message: "&cDer Server befindet sich derzeit in Wartung.\\n&7Grund: &f{reason}"
+  bossbar:
+    enabled: true
+    # Die Bossbar unterstützt nur eine Titelzeile; Grund und Restzeit stehen darin.
+    title: "&c&lWARTUNG &8| &f{reason} &7– &e{maintenance-time}"
+    scheduled-title: "&6&lWARTUNG IN &e{start-time} &8| &f{reason}"
+
 # Dauerhafte Statusanzeige für Moderations-Modi
 # Bei gleichzeitigem Adminmodus und Vanish wird nur eine kombinierte Bossbar angezeigt.
 mode-status-bossbar:

@@ -63,8 +63,10 @@ public class WebServer {
 
             // ── Players ───────────────────────────────────────
             server.createContext("/api/players",       ex -> apiHandler.handlePlayers(ex));
+            server.createContext("/api/status",        ex -> apiHandler.handleServerStatus(ex));
             server.createContext("/api/player/",       ex -> apiHandler.handlePlayerDetail(ex));
             server.createContext("/api/inventory/",    ex -> apiHandler.handleInventory(ex));
+            server.createContext("/api/inventory-update/", ex -> apiHandler.handleInventoryUpdate(ex));
 
             // ── Actions ───────────────────────────────────────
             server.createContext("/api/action/ban",       ex -> apiHandler.handleBan(ex));

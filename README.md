@@ -13,6 +13,7 @@ It is designed for Minecraft servers that want a central moderation toolkit: pun
 - **Vanish:** hides vanished staff from regular players, blocks unintended interactions, protects plugin-originated chat visibility, and keeps normal block/inventory changes server-authoritative.
 - **Admin Mode:** saves and restores a player's normal state while they moderate.
 - **Persistent mode status:** one permanent boss bar for Admin Mode, Vanish, or their combined state.
+- **Maintenance mode:** blocks regular players while allowing staff, with configurable maintenance and normal server-list MOTDs.
 - **Account linking:** Discord `/link` creates a one-time code; Minecraft `/link <code>` links the accounts securely.
 - **Dashboard permissions:** linked accounts can be granted or revoked dashboard access with `/setup webpermission`.
 - **Discord bot:** ticket setup, ticket interactions, whitelist workflow support, and account linking.
@@ -79,6 +80,24 @@ mode-status-bossbar:
   vanish-title: "&5&lVANISH ACTIVE &7– You are invisible"
   combined-title: "&4&lADMINMODE &8+ &5&lVANISH &7active"
 ```
+
+### Maintenance mode
+
+Configure the messages in `maintenance` in `config.yml`. Use `\\n` for a second MOTD line and `&` colour codes. Staff with `dmb.maintenance.bypass` (and OPs) can still join while the mode is enabled.
+
+When a timed maintenance window starts, remaining staff receive a countdown boss bar containing its reason and remaining time. A note-block signal plays at activation.
+
+For planned maintenance, all online players see a pre-start countdown boss bar. The server announces the remaining time with the same signal at 10, 5, 3, and 1 minute, then every second from 10 seconds onward.
+
+| Command | Description |
+| --- | --- |
+| `/maintenance on [duration] [reason]` | Enable maintenance now, optionally for e.g. `30m`, `2h`, or `1d12h`, with a reason. |
+| `/maintenance schedule <start-in> [duration] [reason]` | Plan a maintenance window, e.g. `/maintenance schedule 10m 2h Update`. |
+| `/maintenance off` | Disable it and restore the configured normal MOTD. |
+| `/maintenance add <player> [duration]` | Allow a player to join during maintenance, permanently or temporarily. |
+| `/maintenance remove <player>` | Remove a maintenance bypass. |
+| `/maintenance motd <message>` | Set the maintenance MOTD. |
+| `/maintenance normalmotd <message>` | Set the normal MOTD. |
 
 ### Punishment escalation
 
@@ -147,6 +166,8 @@ The main permission is `dmb.admin`. Granular permissions include:
 | `dmb.chat.moderate` | See chat moderation buttons and use chat moderation commands. |
 | `dmb.vanish` / `dmb.vanish.see` | Use Vanish / see vanished staff. |
 | `dmb.adminmode` | Use Admin Mode. |
+| `dmb.maintenance` | Enable or configure maintenance mode and MOTDs. |
+| `dmb.maintenance.bypass` | Join while maintenance mode is active. |
 | `dmb.ban`, `dmb.unban`, `dmb.kick`, `dmb.mute`, `dmb.unmute`, `dmb.warn`, `dmb.punish` | Use the corresponding moderation features. |
 
 See `src/main/resources/plugin.yml` for the complete permission tree.

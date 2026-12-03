@@ -358,6 +358,15 @@ public class DatabaseManager {
 
         stmt.execute(pointReductionsTable);
 
+        // Wartungsmodus: Spieler mit zeitlich optionalem Zutritt während der Wartung.
+        String maintenanceAllowTable = "CREATE TABLE IF NOT EXISTS maintenance_allow (" +
+                "player_name VARCHAR(16) PRIMARY KEY," +
+                "added_by VARCHAR(64) NOT NULL," +
+                "added_at BIGINT NOT NULL," +
+                "expires_at BIGINT" +
+                ")";
+        stmt.execute(maintenanceAllowTable);
+
         // Indices für Performance
         try {
             stmt.execute("CREATE INDEX IF NOT EXISTS idx_violations_uuid_reason ON violations(uuid, reason)");
@@ -1227,6 +1236,73 @@ public class DatabaseManager {
     // ============================================
     // USERS
     // ============================================
+
+    // ============================================
+    // MAINTENANCE MODE
+    // ============================================
+
+    public boolean allowMaintenance(String playerName, String addedBy, Long expiresAt) {
+        String sql = "INSERT INTO maintenance_allow (player_name, added_by, added_at, expires_at) VALUES (?, ?, ?, ?) "
+                + "ON CONFLICT(player_name) DO UPDATE SET added_by = excluded.added_by, added_at = excluded.added_at, expires_at = excluded.expires_at";
+        if (!plugin.getConfig().getBoolean("database.use-local")) {
+            sql = "INSERT INTO maintenance_allow (player_name, added_by, added_at, expires_at) VALUES (?, ?, ?, ?) "
+                    + "ON DUPLICATE KEY UPDATE added_by = VALUES(added_by), added_at = VALUES(added_at), expires_at = VALUES(expires_at)";
+        }
+        try (PreparedStatement statement = getConnection().prepareStatement(sql)) {
+            statement.setString(1, playerName);
+            statement.setString(2, addedBy);
+            statement.setLong(3, System.currentTimeMillis());
+            if (expiresAt == null) statement.setNull(4, Types.BIGINT); else statement.setLong(4, expiresAt);
+            return statement.executeUpdate() > 0;
+        } catch (SQLException exception) {
+            plugin.getLogger().log(java.util.logging.Level.WARNING, "Maintenance-Freigabe konnte nicht gespeichert werden.", exception);
+            return false;
+        }
+    }
+
+    public boolean removeMaintenanceAllow(String playerName) {
+        try (PreparedStatement statement = getConnection().prepareStatement("DELETE FROM maintenance_allow WHERE LOWER(player_name) = LOWER(?)")) {
+            statement.setString(1, playerName);
+            return statement.executeUpdate() > 0;
+        } catch (SQLException exception) {
+            plugin.getLogger().log(java.util.logging.Level.WARNING, "Maintenance-Freigabe konnte nicht entfernt werden.", exception);
+            return false;
+        }
+    }
+
+    public boolean isMaintenanceAllowed(String playerName) {
+        String sql = "SELECT 1 FROM maintenance_allow WHERE LOWER(player_name) = LOWER(?) AND (expires_at IS NULL OR expires_at > ?)";
+        try (PreparedStatement statement = getConnection().prepareStatement(sql)) {
+            statement.setString(1, playerName);
+            statement.setLong(2, System.currentTimeMillis());
+            try (ResultSet result = statement.executeQuery()) {
+                return result.next();
+            }
+        } catch (SQLException exception) {
+            plugin.getLogger().log(java.util.logging.Level.WARNING, "Maintenance-Freigabe konnte nicht geprüft werden.", exception);
+            return false;
+        }
+    }
+
+    public List<MaintenanceAccess> getMaintenanceAllowed() {
+        List<MaintenanceAccess> entries = new ArrayList<>();
+        String sql = "SELECT player_name, added_by, expires_at FROM maintenance_allow WHERE expires_at IS NULL OR expires_at > ? ORDER BY player_name";
+        try (PreparedStatement statement = getConnection().prepareStatement(sql)) {
+            statement.setLong(1, System.currentTimeMillis());
+            try (ResultSet result = statement.executeQuery()) {
+                while (result.next()) {
+                    long expiry = result.getLong("expires_at");
+                    entries.add(new MaintenanceAccess(result.getString("player_name"), result.getString("added_by"),
+                            result.wasNull() ? null : expiry));
+                }
+            }
+        } catch (SQLException exception) {
+            plugin.getLogger().log(java.util.logging.Level.WARNING, "Maintenance-Freigaben konnten nicht geladen werden.", exception);
+        }
+        return entries;
+    }
+
+    public record MaintenanceAccess(String playerName, String addedBy, Long expiresAt) { }
 
     public synchronized Connection getConnection() throws SQLException {
         if (connection == null || connection.isClosed()) {

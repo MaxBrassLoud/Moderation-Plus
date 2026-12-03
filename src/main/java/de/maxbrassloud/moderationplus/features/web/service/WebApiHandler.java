@@ -1,11 +1,14 @@
 package de.maxbrassloud.moderationplus.features.web.service;
 
 import com.sun.net.httpserver.HttpExchange;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
 import de.maxbrassloud.moderationplus.ModerationPlusPlugin;
 import de.maxbrassloud.moderationplus.features.inventory.storage.OfflineInventoryStore;
 import org.bukkit.Bukkit;
 import org.bukkit.OfflinePlayer;
 import org.bukkit.entity.Player;
+import org.bukkit.Material;
 import org.bukkit.inventory.ItemStack;
 
 import java.io.*;
@@ -194,10 +197,11 @@ public class WebApiHandler {
             // Online-Spieler müssen vom Bukkit-Main-Thread geholt werden
             List<String> onlineJsons = getOnlinePlayersSync();
 
-            // Offline-Spieler aus JSON-Snapshots (I/O-Thread ist ok)
-            List<String> offlineJsons = buildOfflinePlayersJson(
-                    extractOnlineUuids(onlineJsons)
-            );
+            Set<UUID> onlineUuids = extractOnlineUuids(onlineJsons);
+            // Bukkit kennt alle Spieler, die jemals auf diesem Server waren. Inventar-
+            // Snapshots liefern nur zusätzliche Details und sind nicht die Mitgliederquelle.
+            Map<UUID, KnownPlayer> knownPlayers = getKnownPlayersSync();
+            List<String> offlineJsons = buildOfflinePlayersJson(onlineUuids, knownPlayers);
 
             StringBuilder sb = new StringBuilder();
             sb.append("{\"online\":[");
@@ -218,6 +222,29 @@ public class WebApiHandler {
             plugin.getLogger().log(Level.SEVERE, "[WebAPI] Fehler in /api/players", e);
             sendJson(ex, 500, "{\"error\":\"Interner Serverfehler: " + escapeJson(e.getMessage()) + "\"}");
         }
+    }
+
+    /** GET /api/status – compact dashboard data, always read on the server thread. */
+    public void handleServerStatus(HttpExchange ex) throws IOException {
+        addCors(ex);
+        if (handleOptions(ex)) return;
+        if (!ex.getRequestMethod().equals("GET")) { send405(ex); return; }
+        if (getSession(ex) == null) { sendJson(ex, 401, "{\"error\":\"Nicht authentifiziert\"}"); return; }
+
+        CompletableFuture<String> future = new CompletableFuture<>();
+        Bukkit.getScheduler().runTask(plugin, () -> {
+            try {
+                int online = Bukkit.getOnlinePlayers().size();
+                int max = Bukkit.getMaxPlayers();
+                String motd = Bukkit.getMotd();
+                String version = Bukkit.getVersion();
+                future.complete(String.format(Locale.ROOT,
+                        "{\"online\":%d,\"maxPlayers\":%d,\"motd\":\"%s\",\"version\":\"%s\"}",
+                        online, max, escapeJson(stripColor(motd)), escapeJson(version)));
+            } catch (Exception exception) { future.completeExceptionally(exception); }
+        });
+        try { sendJson(ex, 200, future.get(5, TimeUnit.SECONDS)); }
+        catch (Exception exception) { sendJson(ex, 500, "{\"error\":\"Serverstatus konnte nicht geladen werden\"}"); }
     }
 
     /**
@@ -242,6 +269,24 @@ public class WebApiHandler {
         return future.get(5, TimeUnit.SECONDS);
     }
 
+    private Map<UUID, KnownPlayer> getKnownPlayersSync() throws ExecutionException, InterruptedException, TimeoutException {
+        CompletableFuture<Map<UUID, KnownPlayer>> future = new CompletableFuture<>();
+        Bukkit.getScheduler().runTask(plugin, () -> {
+            try {
+                Map<UUID, KnownPlayer> result = new HashMap<>();
+                for (OfflinePlayer player : Bukkit.getOfflinePlayers()) {
+                    if (player.hasPlayedBefore() || player.isOnline()) {
+                        String name = player.getName();
+                        result.put(player.getUniqueId(), new KnownPlayer(player.getUniqueId(),
+                                name == null ? player.getUniqueId().toString() : name, player.getLastPlayed()));
+                    }
+                }
+                future.complete(result);
+            } catch (Exception exception) { future.completeExceptionally(exception); }
+        });
+        return future.get(5, TimeUnit.SECONDS);
+    }
+
     /**
      * Extrahiert UUIDs aus bereits gebauten JSON-Strings (für Offline-Filter).
      */
@@ -263,21 +308,13 @@ public class WebApiHandler {
         return uuids;
     }
 
-    private List<String> buildOfflinePlayersJson(Set<UUID> onlineUuids) {
+    private List<String> buildOfflinePlayersJson(Set<UUID> onlineUuids, Map<UUID, KnownPlayer> knownPlayers) {
         List<String> result = new ArrayList<>();
+        Set<UUID> added = new HashSet<>();
 
-        if (plugin.getInventoryStoreManager() == null) {
-            plugin.getLogger().warning("[WebAPI] InventoryStoreManager ist null!");
-            return result;
-        }
-
-        Path playersDir = plugin.getInventoryStoreManager().getPlayersDir();
-        if (playersDir == null || !Files.exists(playersDir)) {
-            plugin.getLogger().info("[WebAPI] Kein players-Verzeichnis vorhanden: " + playersDir);
-            return result;
-        }
-
-        try (Stream<Path> files = Files.list(playersDir)) {
+        Path playersDir = plugin.getInventoryStoreManager() == null
+                ? null : plugin.getInventoryStoreManager().getPlayersDir();
+        if (playersDir != null && Files.exists(playersDir)) try (Stream<Path> files = Files.list(playersDir)) {
             files.filter(p -> p.getFileName().toString().endsWith(".json"))
                     .forEach(path -> {
                         String filename = path.getFileName().toString();
@@ -290,11 +327,11 @@ public class WebApiHandler {
                             OfflineInventoryStore.PlayerSnapshot snap = store.getSnapshot();
                             if (snap == null) return;
 
-                            @SuppressWarnings("deprecation")
-                            OfflinePlayer op = Bukkit.getOfflinePlayer(uuid);
-                            String name = op.getName() != null ? op.getName() : uuidStr;
+                            KnownPlayer known = knownPlayers.get(uuid);
+                            String name = known != null ? known.name() : uuidStr;
 
                             result.add(buildOfflinePlayerJson(uuid, name, snap));
+                            added.add(uuid);
                         } catch (IllegalArgumentException ignored) {
                             // Dateiname ist keine UUID
                         } catch (Exception e) {
@@ -305,8 +342,25 @@ public class WebApiHandler {
             plugin.getLogger().log(Level.WARNING, "[WebAPI] Fehler beim Lesen des players-Verzeichnisses", e);
         }
 
+        for (KnownPlayer known : knownPlayers.values()) {
+            if (!onlineUuids.contains(known.uuid()) && added.add(known.uuid())) {
+                result.add(buildKnownOfflinePlayerJson(known));
+            }
+        }
+
         return result;
     }
+
+    private String buildKnownOfflinePlayerJson(KnownPlayer player) {
+        return String.format(
+                "{\"uuid\":\"%s\",\"name\":\"%s\",\"online\":false," +
+                        "\"health\":0,\"maxHealth\":20,\"food\":0,\"gamemode\":\"—\",\"world\":\"—\"," +
+                        "\"x\":0,\"y\":0,\"z\":0,\"vanished\":false,\"adminMode\":false," +
+                        "\"lastSeen\":%d,\"skinUrl\":\"https://mc-heads.net/avatar/%s/64\"}",
+                player.uuid(), escapeJson(player.name()), player.lastPlayed(), escapeJson(player.name()));
+    }
+
+    private record KnownPlayer(UUID uuid, String name, long lastPlayed) { }
 
     public void handlePlayerDetail(HttpExchange ex) throws IOException {
         addCors(ex);
@@ -533,11 +587,68 @@ public class WebApiHandler {
                 sendJson(ex, 200, json);
                 return;
             }
+            OfflineInventoryStore store = plugin.getInventoryStoreManager().storeFor(uuid);
+            sendJson(ex, 200, buildInventoryJson(store.readInventory(), store.readEnderChest()));
+            return;
         } catch (Exception e) {
             plugin.getLogger().warning("[WebAPI] Fehler in handleInventory: " + e.getMessage());
         }
 
-        sendJson(ex, 404, "{\"error\":\"Spieler nicht online\"}");
+        sendJson(ex, 404, "{\"error\":\"Inventar nicht gefunden\"}");
+    }
+
+    /** POST /api/inventory-update/<uuid>. Updates one item slot for an online or offline player. */
+    public void handleInventoryUpdate(HttpExchange ex) throws IOException {
+        addCors(ex);
+        if (handleOptions(ex)) return;
+        if (requirePost(ex) == null) return;
+        String uuidText = ex.getRequestURI().getPath().substring("/api/inventory-update/".length());
+        final UUID uuid;
+        try { uuid = UUID.fromString(uuidText); }
+        catch (IllegalArgumentException ignored) { sendJson(ex, 400, "{\"error\":\"Ungültige Spieler-ID\"}"); return; }
+
+        Map<String, String> body = parseBodyParams(ex);
+        String section = body.getOrDefault("section", "inventory");
+        int slot;
+        int amount;
+        try { slot = Integer.parseInt(body.getOrDefault("slot", "-1")); amount = Integer.parseInt(body.getOrDefault("amount", "1")); }
+        catch (NumberFormatException ignored) { sendJson(ex, 400, "{\"error\":\"Ungültiger Slot oder Menge\"}"); return; }
+        int limit = "enderchest".equals(section) ? 27 : "armor".equals(section) ? 4 : 36;
+        if (slot < 0 || slot >= limit || amount < 1 || amount > 64) { sendJson(ex, 400, "{\"error\":\"Slot oder Menge außerhalb des erlaubten Bereichs\"}"); return; }
+        ItemStack item = null;
+        String type = body.getOrDefault("type", "AIR").toUpperCase(Locale.ROOT);
+        if (!"AIR".equals(type)) {
+            try { item = new ItemStack(Material.valueOf(type), amount); }
+            catch (IllegalArgumentException ignored) { sendJson(ex, 400, "{\"error\":\"Unbekanntes Minecraft-Item\"}"); return; }
+        }
+        final ItemStack requestedItem = item;
+        CompletableFuture<Boolean> future = new CompletableFuture<>();
+        Bukkit.getScheduler().runTask(plugin, () -> {
+            Player player = Bukkit.getPlayer(uuid);
+            if (player != null) {
+                if ("enderchest".equals(section)) player.getEnderChest().setItem(slot, requestedItem);
+                else if ("armor".equals(section)) {
+                    ItemStack[] armor = player.getInventory().getArmorContents(); armor[slot] = requestedItem; player.getInventory().setArmorContents(armor);
+                } else player.getInventory().setItem(slot, requestedItem);
+                player.updateInventory();
+                plugin.getInventoryStoreManager().storeFor(uuid).snapshotFromPlayer(player);
+                future.complete(true);
+                return;
+            }
+            OfflineInventoryStore store = plugin.getInventoryStoreManager().storeFor(uuid);
+            if ("enderchest".equals(section)) {
+                ItemStack[] contents = store.readEnderChest(); contents[slot] = requestedItem; future.complete(store.writeEnderChest(contents));
+            } else {
+                ItemStack[] contents = store.readInventory();
+                int viewerSlot = "armor".equals(section) ? 36 + slot : slot;
+                contents[viewerSlot] = requestedItem;
+                future.complete(store.writeInventory(contents));
+            }
+        });
+        try {
+            if (future.get(5, TimeUnit.SECONDS)) sendJson(ex, 200, "{\"success\":true}");
+            else sendJson(ex, 500, "{\"error\":\"Inventar konnte nicht gespeichert werden\"}");
+        } catch (Exception exception) { sendJson(ex, 500, "{\"error\":\"Inventar-Update fehlgeschlagen\"}"); }
     }
 
     // ═══════════════════════════════════════════════════
@@ -615,7 +726,7 @@ public class WebApiHandler {
     private String buildInventoryJson(Player p) {
         StringBuilder sb = new StringBuilder("{\"inventory\":[");
         ItemStack[] inv = p.getInventory().getContents();
-        for (int i = 0; i < inv.length; i++) {
+        for (int i = 0; i < Math.min(36, inv.length); i++) {
             if (i > 0) sb.append(",");
             sb.append(itemToJson(inv[i], i));
         }
@@ -633,6 +744,16 @@ public class WebApiHandler {
         }
         sb.append("]}");
         return sb.toString();
+    }
+
+    private String buildInventoryJson(ItemStack[] inventory, ItemStack[] enderchest) {
+        StringBuilder sb = new StringBuilder("{\"inventory\":[");
+        for (int i = 0; i < 36; i++) { if (i > 0) sb.append(','); sb.append(itemToJson(i < inventory.length ? inventory[i] : null, i)); }
+        sb.append("],\"enderchest\":[");
+        for (int i = 0; i < 27; i++) { if (i > 0) sb.append(','); sb.append(itemToJson(i < enderchest.length ? enderchest[i] : null, i)); }
+        sb.append("],\"armor\":[");
+        for (int i = 0; i < 4; i++) { if (i > 0) sb.append(','); sb.append(itemToJson(36 + i < inventory.length ? inventory[36 + i] : null, i)); }
+        return sb.append("]}").toString();
     }
 
     private String itemToJson(ItemStack item, int slot) {
@@ -725,17 +846,10 @@ public class WebApiHandler {
 
     private Map<String, String> parseJsonFlat(String json) {
         Map<String, String> map = new HashMap<>();
-        json = json.trim();
-        if (json.startsWith("{")) json = json.substring(1);
-        if (json.endsWith("}"))   json = json.substring(0, json.length() - 1);
-        for (String part : json.split(",")) {
-            String[] kv = part.split(":", 2);
-            if (kv.length == 2) {
-                String k = kv[0].trim().replace("\"", "");
-                String v = kv[1].trim().replace("\"", "");
-                map.put(k, v);
-            }
-        }
+        try {
+            JsonObject object = JsonParser.parseString(json).getAsJsonObject();
+            object.entrySet().forEach(entry -> map.put(entry.getKey(), entry.getValue().isJsonNull() ? "" : entry.getValue().getAsString()));
+        } catch (Exception ignored) { }
         return map;
     }
 

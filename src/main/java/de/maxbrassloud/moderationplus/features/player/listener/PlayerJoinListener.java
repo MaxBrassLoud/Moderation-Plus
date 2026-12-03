@@ -26,6 +26,15 @@ public class PlayerJoinListener implements Listener {
         Player player = event.getPlayer();
         LanguageManager lang = plugin.getLanguageManager();
 
+        if (plugin.getMaintenanceManager().isEnabled()
+                && !player.isOp()
+                && !player.hasPermission("dmb.maintenance.bypass")
+                && !plugin.getMaintenanceManager().isPlayerAllowed(player.getName())) {
+            event.disallow(PlayerLoginEvent.Result.KICK_OTHER,
+                    plugin.getMaintenanceManager().colorize(plugin.getMaintenanceManager().getKickMessage()));
+            return;
+        }
+
         boolean whitelist = plugin.getConfig().getBoolean("whitelist-enabled");
 
         if (!whitelist) {
@@ -52,6 +61,7 @@ public class PlayerJoinListener implements Listener {
         LanguageManager lang = plugin.getLanguageManager();
 
         updatePlayerData(player);
+        plugin.getMaintenanceBossBar().refresh(player);
 
         if (!player.hasPlayedBefore()) {
             event.setJoinMessage(lang.getMessage("minecraft.join.first-join")
