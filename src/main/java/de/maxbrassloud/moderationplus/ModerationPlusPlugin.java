@@ -4,6 +4,9 @@ import de.maxbrassloud.moderationplus.core.ModerationPlusServices;
 import de.maxbrassloud.moderationplus.core.ModeStatusBossBar;
 import de.maxbrassloud.moderationplus.core.database.DatabaseManager;
 import de.maxbrassloud.moderationplus.core.localization.LanguageManager;
+import de.maxbrassloud.moderationplus.api.RestApiServer;
+import de.maxbrassloud.moderationplus.api.ApiPanelAccessManager;
+import de.maxbrassloud.moderationplus.api.ApiUserCommand;
 import de.maxbrassloud.moderationplus.features.adminmode.command.AdminModeCommand;
 import de.maxbrassloud.moderationplus.features.adminmode.service.AdminModeManager;
 import de.maxbrassloud.moderationplus.features.ban.command.BanCommand;
@@ -46,6 +49,8 @@ public final class ModerationPlusPlugin extends JavaPlugin {
     private ModeStatusBossBar modeStatusBossBar;
     private MaintenanceManager maintenanceManager;
     private MaintenanceBossBar maintenanceBossBar;
+    private RestApiServer restApiServer;
+    private ApiPanelAccessManager apiPanelAccessManager;
 
     @Override
     public void onEnable() {
@@ -67,11 +72,15 @@ public final class ModerationPlusPlugin extends JavaPlugin {
         punishmentMenu = new PunishmentMenu(this);
         registerCommands();
         registerListeners();
+        apiPanelAccessManager = new ApiPanelAccessManager(this);
+        restApiServer = new RestApiServer(this);
+        restApiServer.start();
         getLogger().info("Moderation-Plus wurde aktiviert.");
     }
 
     @Override
     public void onDisable() {
+        if (restApiServer != null) restApiServer.stop();
         if (services != null) services.stop();
         if (modeStatusBossBar != null) modeStatusBossBar.shutdown();
         if (maintenanceManager != null) maintenanceManager.shutdown();
@@ -95,6 +104,7 @@ public final class ModerationPlusPlugin extends JavaPlugin {
         register("chatdelete", new ChatDeleteCommand(this));
         register("chattp", new ChatTpCommand(this));
         register("maintenance", new MaintenanceCommand(this));
+        register("apiuser", new ApiUserCommand(this));
     }
 
     private void register(String name, org.bukkit.command.CommandExecutor executor) {
@@ -128,4 +138,6 @@ public final class ModerationPlusPlugin extends JavaPlugin {
     public ModeStatusBossBar getModeStatusBossBar() { return modeStatusBossBar; }
     public MaintenanceManager getMaintenanceManager() { return maintenanceManager; }
     public MaintenanceBossBar getMaintenanceBossBar() { return maintenanceBossBar; }
+    public ApiPanelAccessManager getApiPanelAccessManager() { return apiPanelAccessManager; }
+    public RestApiServer getRestApiServer() { return restApiServer; }
 }

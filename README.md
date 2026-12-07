@@ -25,6 +25,60 @@ Moderation-Plus ist ein Paper-Plugin mit Werkzeugen für die Moderation direkt a
 
 Die Standarddatenbank ist SQLite; MySQL kann in der Konfiguration aktiviert werden.
 
+## REST-API
+
+Die REST-API startet automatisch, sobald entweder ein API-Key oder ein Panel-Konto existiert. Unter `api` kann ein langer, zufälliger Schlüssel eingetragen werden:
+
+```yml
+api:
+  enabled: true
+  bind-address: "127.0.0.1"
+  port: 8765
+  keys:
+    - "einen-langen-zufaelligen-geheimen-schluessel-eintragen"
+```
+
+Der Schlüssel muss als `X-API-Key` oder `Authorization: Bearer <key>` gesendet werden. Die API bindet standardmäßig ausschließlich an `127.0.0.1`; eine öffentliche Bind-Adresse sollte nur hinter einem TLS-fähigen Reverse Proxy und einer Firewall verwendet werden. Ohne Schlüssel und ohne Panel-Konto bleibt sie gestoppt.
+
+### Web-Panel
+
+Nach der Aktivierung ist das Panel unter `http://127.0.0.1:8765/` erreichbar. Ein OP erstellt seinen persönlichen Zugang im Spiel mit `/apiuser <Passwort>` (mindestens 12 Zeichen). Als Benutzername gilt immer der eigene Minecraft-Name; die Passwörter werden ausschließlich als PBKDF2-Hash gespeichert. Das Panel verwaltet Spieler, Online- und Offline-Inventare, Enderchests, Verstöße, Punkte, Wartung und Moderationsaktionen. Die erweiterte Inventaransicht erlaubt die vollständige Bukkit-Item-Serialisierung inklusive Name, Lore und Verzauberungen.
+
+Alle Pfade beginnen mit `/api/v1`. Minecraft-Änderungen laufen sicher auf dem Server-Hauptthread.
+
+| Methode | Pfad | Zweck |
+| --- | --- | --- |
+| `GET` | `/health`, `/features` | API-Status und Funktionsübersicht |
+| `GET` | `/players`, `/players/offline`, `/players/{name}` | Online-, Offline- und Einzelspieler-Daten |
+| `GET` / `PUT` | `/players/{name}/inventory` | Inventar lesen bzw. ersetzen |
+| `GET` / `PUT` | `/players/{name}/ender-chest` | Enderchest lesen bzw. ersetzen |
+| `GET` | `/players/{name}/history` | Verstöße, Punkte und Punktehistorie |
+| `POST` | `/players/{name}/actions` | Nachricht, Heilen, Töten, Gamemode, XP oder Teleport |
+| `POST` / `DELETE` | `/players/{name}/vanish`, `/admin-mode` | Team-Modi setzen oder entfernen |
+| `GET`, `POST`, `DELETE` | `/whitelist`, `/whitelist/{name}` | Whitelist auflisten, hinzufügen, entfernen |
+| `GET` | `/maintenance` | Wartungsstatus |
+| `POST` | `/maintenance/start`, `/maintenance/schedule`, `/maintenance/stop` | Wartung starten, planen, beenden |
+| `POST` | `/moderation/ban`, `/unban`, `/kick`, `/warn`, `/mute`, `/unmute` | Moderation ausführen |
+| `POST` | `/commands` | Erlaubte bestehende Moderationsbefehle ausführen |
+
+Beispiele:
+
+```bash
+curl -H "X-API-Key: <key>" http://127.0.0.1:8765/api/v1/players
+curl -X POST -H "X-API-Key: <key>" -H "Content-Type: application/json" \
+  -d '{"player":"Steve","duration":"7d","reason":"Regelverstoß"}' \
+  http://127.0.0.1:8765/api/v1/moderation/ban
+curl -X POST -H "X-API-Key: <key>" -H "Content-Type: application/json" \
+  -d '{"startsAt":1890000000000,"durationSeconds":3600,"reason":"Update"}' \
+  http://127.0.0.1:8765/api/v1/maintenance/schedule
+```
+
+Das Inventar-`PUT` nimmt eine vollständige, einfache Slotliste an. Nicht aufgeführte Slots werden geleert; `material` ist ein Bukkit-Materialname und `amount` optional. Für Offline-Spieler werden Änderungen beim nächsten Beitritt übernommen.
+
+```json
+{"slots":[{"slot":0,"material":"DIAMOND_SWORD","amount":1},{"slot":1,"material":"BREAD","amount":16}]}
+```
+
 ## Wichtige Befehle
 
 | Befehl | Beschreibung |

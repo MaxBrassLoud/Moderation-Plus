@@ -3,7 +3,7 @@ plugins {
     id("com.gradleup.shadow") version "8.3.6"
 }
 group = "de.maxbrassloud"
-version = "0.1.2"
+version = "0.2"
 description = "Moderation-Plus – Minecraft moderation tools"
 repositories {
     mavenCentral()
@@ -20,6 +20,7 @@ dependencies {
     implementation("com.mysql:mysql-connector-j:9.1.0")
     implementation("org.slf4j:slf4j-api:2.0.16")
     implementation("org.slf4j:slf4j-simple:2.0.16")
+    implementation("com.google.code.gson:gson:2.11.0")
     compileOnly("org.jetbrains:annotations:26.0.1")
     compileOnly("com.github.MilkBowl:VaultAPI:1.7.1")
     compileOnly("org.checkerframework:checker-qual:3.48.3")

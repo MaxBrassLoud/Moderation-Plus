@@ -18,6 +18,20 @@ database:
 language:
   default: "de-DE"
 
+# HTTP-API. Sie ist absichtlich standardmäßig ausgeschaltet und nur an localhost gebunden.
+# Zum Aktivieren: enabled: true setzen und mindestens einen langen, zufälligen Schlüssel
+# unter keys eintragen. Der Schlüssel wird über X-API-Key oder Authorization: Bearer <key>
+# gesendet. Für Zugriff aus einem anderen Netzwerk muss bind-address bewusst geändert werden.
+api:
+  # Startet automatisch, sobald mindestens ein API-Key oder Panel-Konto existiert.
+  # Der frühere Wert "enabled" wird aus Kompatibilitätsgründen ignoriert.
+  enabled: true
+  bind-address: "127.0.0.1"
+  port: 8765
+  keys: []
+  # Web-Panel-Konten werden durch /apiuser <Passwort> als OP im Spiel erstellt.
+  panel-users: {}
+
 whitelist-enabled: true
 
 # Wartungsmodus: Nur OPs oder Spieler mit dmb.maintenance.bypass dürfen beitreten.

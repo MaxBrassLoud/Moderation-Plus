@@ -21,6 +21,7 @@ commands:
   chatdelete: {description: Delete a chat message, permission: dmb.chat.moderate}
   chattp: {description: Teleport to a chat sender, permission: dmb.chat.moderate}
   maintenance: {description: Plan, start, and configure maintenance windows, permission: dmb.maintenance, aliases: [wartung]}
+  apiuser: {description: Create or change your Moderation-Plus panel password, permission: dmb.apiuser}
 permissions:
   dmb.admin: {description: Full Moderation-Plus access, default: op, children: {dmb.whitelist.all: true, dmb.vanish.all: true, dmb.ban.all: true, dmb.kick: true, dmb.warn: true, dmb.punishment.all: true, dmb.mute: true, dmb.unmute: true, dmb.invsee: true, dmb.adminmode: true, dmb.chat.moderate: true, dmb.maintenance.all: true}}
   dmb.maintenance: {description: Manage maintenance mode and MOTDs, default: op}
@@ -50,3 +51,4 @@ permissions:
   dmb.unban: {default: op}
   dmb.ban.all: {default: op, children: {dmb.ban: true, dmb.unban: true}}
   dmb.chat.moderate: {default: op}
+  dmb.apiuser: {description: Create a local web-panel account for your Minecraft name, default: op}
