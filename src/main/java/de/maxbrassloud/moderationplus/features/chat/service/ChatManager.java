@@ -16,7 +16,6 @@ import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 
-import java.util.Set;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
@@ -70,8 +69,12 @@ public class ChatManager {
     public Component renderNativeMessage(ChatEntry entry, Player sender,
                                          Component message, Audience viewer) {
         if (viewer instanceof Player player) {
-            entry.recipients.add(player.getUniqueId());
-            return buildComponent(sender, message, entry.id, isMod(player));
+            boolean moderator = isMod(player);
+            if (moderator) {
+                entry.moderatorViews.put(player.getUniqueId(),
+                        PlainTextComponentSerializer.plainText().serialize(message));
+            }
+            return buildComponent(sender, message, entry.id, moderator);
         }
         return Component.text(sender.getName() + " » ", NamedTextColor.GRAY).append(message);
     }
@@ -93,6 +96,11 @@ public class ChatManager {
         synchronized (history) {
             entry = history.get(msgId);
             if (entry == null || entry.deleted) return false;
+            if (entry.signedMessage == null || !entry.signedMessage.canDelete()) {
+                plugin.getLogger().warning("[Chat] Nachricht " + msgId
+                        + " konnte nicht entfernt werden: keine löschbare Signatur.");
+                return false;
+            }
             entry.deleted   = true;
             entry.deletedBy = deleterName;
             entry.deletedReason = reason;
@@ -101,21 +109,17 @@ public class ChatManager {
         plugin.getLogger().info("[Chat] " + deleterName
                 + " moderierte Nachricht von " + entry.senderName + " (" + reason + "): " + entry.raw);
 
-        // Paper entfernt die konkrete, signierte Nachricht ohne Chat-Replay oder Leerzeilen.
-        if (entry.signedMessage != null && entry.signedMessage.canDelete()) {
-            for (UUID recipientId : entry.recipients) {
-                Player recipient = Bukkit.getPlayer(recipientId);
-                // Moderatoren behalten den Originaltext als Moderationsnachweis.
-                if (recipient != null && recipient.isOnline() && !isMod(recipient)) {
-                    recipient.deleteMessage(entry.signedMessage);
+        // An jeden Online-Spieler senden: Die Nachricht verschwindet damit auch
+        // beim Moderator, der den Löschbutton betätigt hat. Das vermeidet zudem
+        // Lücken, falls ein anderer Renderer einen Empfänger nicht erfasst hat.
+        for (Player recipient : Bukkit.getOnlinePlayers()) {
+            recipient.deleteMessage(entry.signedMessage);
+            if (isMod(recipient)) {
+                String originalText = entry.moderatorViews.get(recipient.getUniqueId());
+                if (originalText != null) {
+                    recipient.sendMessage(buildDeletedMessage(entry, originalText));
                 }
             }
-        } else {
-            plugin.getLogger().warning("[Chat] Nachricht " + msgId
-                    + " konnte nicht nativ entfernt werden: keine löschbare Signatur.");
-        }
-        for (Player player : Bukkit.getOnlinePlayers()) {
-            if (isMod(player)) player.sendMessage(buildModerationNotice(entry));
         }
         Player author = Bukkit.getPlayer(entry.senderUuid);
         if (author != null && author.isOnline()) {
@@ -218,12 +222,14 @@ public class ChatManager {
         return builder.build();
     }
 
-    private Component buildModerationNotice(ChatEntry entry) {
+    private Component buildDeletedMessage(ChatEntry entry, String originalText) {
         return Component.text()
-                .append(Component.text("[Chat-Moderation] ", NamedTextColor.RED))
-                .append(Component.text(entry.senderName, NamedTextColor.YELLOW))
-                .append(Component.text(" · ", NamedTextColor.DARK_GRAY))
-                .append(Component.text(entry.deletedReason, NamedTextColor.GRAY))
+                .append(Component.text("[GELÖSCHT] ", NamedTextColor.RED, TextDecoration.BOLD))
+                .append(Component.text(entry.senderName + " » ", NamedTextColor.DARK_GRAY))
+                .append(Component.text(originalText, NamedTextColor.GRAY, TextDecoration.STRIKETHROUGH))
+                .hoverEvent(HoverEvent.showText(Component.text(
+                        "Gelöscht von " + entry.deletedBy + "\nGrund: " + entry.deletedReason,
+                        NamedTextColor.GRAY)))
                 .build();
     }
 
@@ -292,7 +298,7 @@ public class ChatManager {
         public volatile String    deletedBy        = null;
         public volatile String    deletedReason    = null;
         public final SignedMessage signedMessage;
-        public final Set<UUID> recipients = ConcurrentHashMap.newKeySet();
+        private final Map<UUID, String> moderatorViews = new ConcurrentHashMap<>();
 
         ChatEntry(UUID id, UUID senderUuid, String senderName, String raw, long ts,
                   SignedMessage signedMessage) {

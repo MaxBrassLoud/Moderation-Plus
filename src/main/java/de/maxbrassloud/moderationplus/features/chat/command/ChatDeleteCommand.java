@@ -16,9 +16,7 @@ import java.util.UUID;
  * Wird von Moderatoren genutzt, indem sie auf den [X]-Button
  * hinter einer Chat-Nachricht klicken (oder den Befehl manuell eingeben).
  *
- * Löscht die angegebene Nachricht für alle Online-Spieler:
- * Da Minecraft Chat-Nachrichten nicht zurückziehen kann, sendet der Befehl
- * eine sichtbare Platzhalter-Zeile die anzeigt, dass eine Nachricht entfernt wurde.
+ * Löscht die angegebene signierte Nachricht für alle Online-Spieler.
  */
 public class ChatDeleteCommand implements CommandExecutor {
 

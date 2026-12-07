@@ -113,7 +113,7 @@ public class DefaultPunishmentsLoader {
         // LINKS & WERBUNG
         // ============================================
         punishments.put("Werbelinks",
-                new PunishmentData("MUTE", "1h", "Werbung für externe Server, Discord oder Social Media", 4));
+                new PunishmentData("MUTE", "1h", "Werbung für externe Server oder Social Media", 4));
 
         punishments.put("Verbotene Links",
                 new PunishmentData("BAN", "perm", "Phishing, Tracking oder Malware Links", 10));

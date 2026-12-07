@@ -233,7 +233,6 @@ minecraft:
     player-not-found: "&cSpieler nicht gefunden!"
     no-permission: "&cDu hast keine Berechtigung für diesen Befehl!"
     usage: "&cVerwendung: /whitelist <add|remove|on|off> [Spieler]"
-    discord-leave-removed: "&cDu wurdest von der Whitelist entfernt, da du den Discord-Server verlassen hast!"
 
   # InvSee System
   invsee:

@@ -18,21 +18,16 @@ commands:
   mute: {description: Mute a player, permission: dmb.mute}
   unmute: {description: Unmute a player, permission: dmb.unmute}
   invsee: {description: View player inventories, permission: dmb.invsee}
-  link: {description: Link a Discord account, permission: dmb.link}
   chatdelete: {description: Delete a chat message, permission: dmb.chat.moderate}
   chattp: {description: Teleport to a chat sender, permission: dmb.chat.moderate}
-  setup: {description: Configure and control Discord and web services}
   maintenance: {description: Plan, start, and configure maintenance windows, permission: dmb.maintenance, aliases: [wartung]}
 permissions:
-  dmb.admin: {description: Full Moderation-Plus access, default: op, children: {dmb.whitelist.all: true, dmb.vanish.all: true, dmb.ban.all: true, dmb.kick: true, dmb.warn: true, dmb.punishment.all: true, dmb.mute: true, dmb.unmute: true, dmb.invsee: true, dmb.adminmode: true, dmb.chat.moderate: true, dmb.setup: true, dmb.webpermission: true, dmb.maintenance.all: true}}
+  dmb.admin: {description: Full Moderation-Plus access, default: op, children: {dmb.whitelist.all: true, dmb.vanish.all: true, dmb.ban.all: true, dmb.kick: true, dmb.warn: true, dmb.punishment.all: true, dmb.mute: true, dmb.unmute: true, dmb.invsee: true, dmb.adminmode: true, dmb.chat.moderate: true, dmb.maintenance.all: true}}
   dmb.maintenance: {description: Manage maintenance mode and MOTDs, default: op}
   dmb.maintenance.bypass: {description: Join while maintenance mode is active, default: op}
   dmb.maintenance.all: {default: op, children: {dmb.maintenance: true, dmb.maintenance.bypass: true}}
-  dmb.webpermission: {default: op}
-  dmb.setup: {description: Configure Discord and web services, default: op}
   dmb.adminmode: {default: op}
   dmb.invsee: {default: op}
-  dmb.link: {description: Link a Discord account to Minecraft, default: true}
   dmb.mute: {default: op}
   dmb.unmute: {default: op}
   dmb.punishment: {default: op}

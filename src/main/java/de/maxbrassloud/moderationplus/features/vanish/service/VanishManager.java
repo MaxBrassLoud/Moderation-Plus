@@ -37,7 +37,7 @@ public class VanishManager {
 
     public void loadPlayer(Player p) {
         try {
-            int userId = database.createOrGetUser(getDiscordIdFromPlayer(p));
+            int userId = database.createOrGetUser(p.getUniqueId().toString());
             boolean isVanished = database.getVanishStatus(userId);
 
             if (isVanished) {
@@ -58,7 +58,7 @@ public class VanishManager {
 
     public void setVanish(Player p, boolean vanish) {
         try {
-            int userId = database.createOrGetUser(getDiscordIdFromPlayer(p));
+            int userId = database.createOrGetUser(p.getUniqueId().toString());
 
             if (vanish) {
                 long startTime = System.currentTimeMillis();
@@ -176,13 +176,4 @@ public class VanishManager {
         }
     }
 
-    /**
-     * Hilfsmethode um Discord ID vom Spieler zu erhalten
-     * Diese muss entsprechend deiner Implementation angepasst werden
-     */
-    private String getDiscordIdFromPlayer(Player p) {
-        // TODO: Implementiere die Logik um die Discord ID vom Spieler zu erhalten
-        // Dies könnte über eine separate Tabelle oder ein Mapping erfolgen
-        return p.getUniqueId().toString(); // Placeholder
-    }
 }

@@ -3,12 +3,11 @@ plugins {
     id("com.gradleup.shadow") version "8.3.6"
 }
 group = "de.maxbrassloud"
-version = "0.1.1"
-description = "Moderation-Plus – Minecraft and Discord moderation bridge"
+version = "0.1.2"
+description = "Moderation-Plus – Minecraft moderation tools"
 repositories {
     mavenCentral()
     maven("https://repo.papermc.io/repository/maven-public/")
-    maven("https://m2.dv8tion.net/releases")
     maven("https://maven.maxhenkel.de/repository/public")
     maven("https://jitpack.io")
 }
@@ -17,7 +16,6 @@ dependencies {
     implementation("net.kyori:adventure-api:4.17.0")
     implementation("net.kyori:adventure-text-serializer-legacy:4.17.0")
     implementation("net.kyori:adventure-text-serializer-gson:4.17.0")
-    implementation("net.dv8tion:JDA:5.2.1") { exclude(module = "opus-java") }
     implementation("org.xerial:sqlite-jdbc:3.47.0.0")
     implementation("com.mysql:mysql-connector-j:9.1.0")
     implementation("org.slf4j:slf4j-api:2.0.16")
@@ -41,4 +39,28 @@ tasks {
         mergeServiceFiles()
     }
     build { dependsOn(shadowJar) }
+}
+
+val testServerJava = javaToolchains.launcherFor {
+    languageVersion = JavaLanguageVersion.of(26)
+}
+val testPluginJar = tasks.shadowJar.flatMap { it.archiveFile }
+
+class TestServerArguments(
+    @get:Internal val pluginJar: Provider<RegularFile>,
+    @get:Internal val javaLauncher: Provider<JavaLauncher>
+) : org.gradle.process.CommandLineArgumentProvider {
+    override fun asArguments() = listOf(
+        "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "scripts/restart-test-server.ps1",
+        "-PluginJar", pluginJar.get().asFile.absolutePath,
+        "-Java", javaLauncher.get().executablePath.asFile.absolutePath
+    )
+}
+
+tasks.register<Exec>("restartTestServer") {
+    group = "development"
+    description = "Builds the plugin, resets its local test data, and restarts Paper in run/."
+    dependsOn(tasks.build)
+    executable = "powershell.exe"
+    argumentProviders.add(TestServerArguments(testPluginJar, testServerJava))
 }

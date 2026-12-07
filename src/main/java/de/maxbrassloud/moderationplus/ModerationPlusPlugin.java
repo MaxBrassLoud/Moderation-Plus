@@ -12,12 +12,8 @@ import de.maxbrassloud.moderationplus.features.ban.listener.BanListener;
 import de.maxbrassloud.moderationplus.features.chat.command.ChatDeleteCommand;
 import de.maxbrassloud.moderationplus.features.chat.command.ChatTpCommand;
 import de.maxbrassloud.moderationplus.features.chat.service.ChatManager;
-import de.maxbrassloud.moderationplus.features.discord.DiscordBot;
-import de.maxbrassloud.moderationplus.features.discord.service.TicketManager;
 import de.maxbrassloud.moderationplus.features.inventory.command.InvSeeCommand;
 import de.maxbrassloud.moderationplus.features.inventory.service.InventoryStoreManager;
-import de.maxbrassloud.moderationplus.features.link.command.LinkCommand;
-import de.maxbrassloud.moderationplus.features.link.service.AccountLinkManager;
 import de.maxbrassloud.moderationplus.features.maintenance.MaintenanceManager;
 import de.maxbrassloud.moderationplus.features.maintenance.MaintenanceBossBar;
 import de.maxbrassloud.moderationplus.features.maintenance.command.MaintenanceCommand;
@@ -33,14 +29,10 @@ import de.maxbrassloud.moderationplus.features.punishment.command.PunishmentComm
 import de.maxbrassloud.moderationplus.features.punishment.command.WarnCommand;
 import de.maxbrassloud.moderationplus.features.punishment.service.PunishmentManager;
 import de.maxbrassloud.moderationplus.features.punishment.ui.PunishmentMenu;
-import de.maxbrassloud.moderationplus.features.setup.command.SetupCommand;
 import de.maxbrassloud.moderationplus.features.vanish.command.VanishCommand;
 import de.maxbrassloud.moderationplus.features.vanish.listener.VanishJoinQuitListener;
 import de.maxbrassloud.moderationplus.features.vanish.listener.VanishProtectionListener;
 import de.maxbrassloud.moderationplus.features.vanish.service.VanishManager;
-import de.maxbrassloud.moderationplus.features.web.service.WebPermissionManager;
-import de.maxbrassloud.moderationplus.features.web.service.WebServer;
-import de.maxbrassloud.moderationplus.features.web.service.WebSessionManager;
 import de.maxbrassloud.moderationplus.features.whitelist.command.WhitelistCommand;
 import de.maxbrassloud.moderationplus.features.whitelist.service.WhitelistManager;
 import org.bukkit.command.PluginCommand;
@@ -99,11 +91,9 @@ public final class ModerationPlusPlugin extends JavaPlugin {
         register("vanish", new VanishCommand(this));
         register("whitelist", new WhitelistCommand(this));
         register("invsee", new InvSeeCommand(this));
-        register("link", new LinkCommand(this));
         register("adminmode", new AdminModeCommand(this));
         register("chatdelete", new ChatDeleteCommand(this));
         register("chattp", new ChatTpCommand(this));
-        register("setup", new SetupCommand(this));
         register("maintenance", new MaintenanceCommand(this));
     }
 
@@ -132,21 +122,10 @@ public final class ModerationPlusPlugin extends JavaPlugin {
     public MuteManager getMuteManager() { return services.mutes(); }
     public VanishManager getVanishmanager() { return services.vanish(); }
     public WhitelistManager getWhitelistManager() { return services.whitelist(); }
-    public TicketManager getTicketManager() { return services.tickets(); }
-    public DiscordBot getDiscordBot() { return services.discord(); }
     public AdminModeManager getAdminModeManager() { return services.adminMode(); }
     public InventoryStoreManager getInventoryStoreManager() { return services.inventories(); }
     public ChatManager getChatManager() { return services.chat(); }
-    public AccountLinkManager getAccountLinkManager() { return services.accountLinks(); }
-    public WebServer getWebServer() { return services.webServer(); }
-    public WebSessionManager getWebSessionManager() { return services.webSessions(); }
-    public WebPermissionManager getWebPermissionManager() { return services.webPermissions(); }
     public ModeStatusBossBar getModeStatusBossBar() { return modeStatusBossBar; }
     public MaintenanceManager getMaintenanceManager() { return maintenanceManager; }
     public MaintenanceBossBar getMaintenanceBossBar() { return maintenanceBossBar; }
-    public boolean startDiscordBot() { return services.startDiscordBot(); }
-    public boolean restartDiscordBot() { return services.restartDiscordBot(); }
-    public boolean startWebServer() { return services.startWebServer(); }
-    public boolean restartWebServer() { return services.restartWebServer(); }
-    public void stopWebServer() { services.stopWebServer(); }
 }
