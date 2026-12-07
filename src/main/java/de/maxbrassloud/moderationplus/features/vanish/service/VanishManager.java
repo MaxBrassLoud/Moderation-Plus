@@ -3,6 +3,7 @@ package de.maxbrassloud.moderationplus.features.vanish.service;
 import de.maxbrassloud.moderationplus.ModerationPlusPlugin;
 import de.maxbrassloud.moderationplus.core.database.DatabaseManager;
 import de.maxbrassloud.moderationplus.core.localization.LanguageManager;
+import de.maxbrassloud.moderationplus.features.skin.command.SkinCommand;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 
@@ -122,14 +123,30 @@ public class VanishManager {
     }
 
     public void sendFakeQuit(Player p) {
-        String message = language.getMessage("minecraft.vanish.fake-quit")
-                .replace("{player}", p.getName());
-        Bukkit.broadcastMessage(message);
+        broadcastFakeQuit(SkinCommand.getVisibleName(plugin, p));
     }
 
     private void sendFakeJoin(Player p) {
+        broadcastFakeJoin(SkinCommand.getVisibleName(plugin, p));
+    }
+
+    /** Announces an appearance change as the old visible identity leaving and the new one joining. */
+    public void announceIdentityChange(Player p, String previousName, String currentName) {
+        // An invisible player must not reveal a name switch to normal players.
+        if (isVanished(p)) return;
+        broadcastFakeQuit(previousName);
+        broadcastFakeJoin(currentName);
+    }
+
+    private void broadcastFakeQuit(String visibleName) {
+        String message = language.getMessage("minecraft.vanish.fake-quit")
+                .replace("{player}", visibleName);
+        Bukkit.broadcastMessage(message);
+    }
+
+    private void broadcastFakeJoin(String visibleName) {
         String message = language.getMessage("minecraft.vanish.fake-join")
-                .replace("{player}", p.getName());
+                .replace("{player}", visibleName);
         Bukkit.broadcastMessage(message);
     }
 

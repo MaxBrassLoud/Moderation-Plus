@@ -1,7 +1,7 @@
 package de.maxbrassloud.moderationplus.features.chat.service;
 
 import de.maxbrassloud.moderationplus.ModerationPlusPlugin;
-import de.maxbrassloud.moderationplus.core.localization.LanguageManager;
+import de.maxbrassloud.moderationplus.features.skin.command.SkinCommand;
 import net.kyori.adventure.audience.Audience;
 import net.kyori.adventure.chat.SignedMessage;
 import net.kyori.adventure.text.Component;
@@ -11,7 +11,6 @@ import net.kyori.adventure.text.event.HoverEvent;
 import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.format.TextColor;
 import net.kyori.adventure.text.format.TextDecoration;
-import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
@@ -33,7 +32,6 @@ public class ChatManager {
     private static final int MAX_HISTORY  = 200;
 
     private final ModerationPlusPlugin plugin;
-    private final LanguageManager lang;
 
     private final LinkedHashMap<UUID, ChatEntry> history = new LinkedHashMap<>() {
         @Override
@@ -44,7 +42,6 @@ public class ChatManager {
 
     public ChatManager(ModerationPlusPlugin plugin) {
         this.plugin = plugin;
-        this.lang   = plugin.getLanguageManager();
     }
 
     /** Wird in ModerationPlusPlugin#onDisable() aufgerufen. */
@@ -56,12 +53,13 @@ public class ChatManager {
     public ChatEntry trackNativeMessage(Player sender, SignedMessage signedMessage) {
         UUID msgId = UUID.randomUUID();
         ChatEntry entry = new ChatEntry(msgId, sender.getUniqueId(),
-                sender.getName(), signedMessage.message(), System.currentTimeMillis(), signedMessage);
+                SkinCommand.getVisibleName(plugin, sender), SkinCommand.getModeratorDisplayName(plugin, sender),
+                signedMessage.message(), System.currentTimeMillis(), signedMessage);
 
         synchronized (history) {
             history.put(msgId, entry);
         }
-        plugin.getLogger().info("[Chat] " + sender.getName() + ": " + entry.raw);
+        plugin.getLogger().info("[Chat] " + entry.senderModeratorName + ": " + entry.raw);
         return entry;
     }
 
@@ -76,7 +74,8 @@ public class ChatManager {
             }
             return buildComponent(sender, message, entry.id, moderator);
         }
-        return Component.text(sender.getName() + " » ", NamedTextColor.GRAY).append(message);
+        return Component.text(SkinCommand.getModeratorDisplayName(plugin, sender) + " » ", NamedTextColor.GRAY)
+                .append(message);
     }
 
     // ══════════════════════════════════════════════════════════════════════════
@@ -84,7 +83,7 @@ public class ChatManager {
     // ══════════════════════════════════════════════════════════════════════════
 
     public boolean deleteMessage(UUID msgId, Player moderator, String reason) {
-        return deleteInternal(msgId, moderator.getName(), moderator, reason);
+        return deleteInternal(msgId, SkinCommand.getVisibleName(plugin, moderator), moderator, reason);
     }
 
     public boolean deleteMessageConsole(UUID msgId, String deleterName, String reason) {
@@ -145,22 +144,22 @@ public class ChatManager {
                                      UUID msgId, boolean modView) {
         TextComponent.Builder builder = Component.text();
 
-        // Prefix
-        String prefix = resolvePrefix(sender);
-        if (!prefix.isBlank()) {
-            builder.append(legacy(prefix)).append(Component.space());
-        }
-
-        // Name – klickbar: /msg vorausfüllen
+        // Name – Spieler sehen den Alias; Moderatoren erhalten zusätzlich den Originalnamen.
+        String realName = sender.getName();
+        String alias = SkinCommand.getAlias(plugin, sender);
+        String visibleName = SkinCommand.getVisibleName(plugin, sender);
         builder.append(
-                Component.text(sender.getName(), resolveNameColor(sender))
+                Component.text(visibleName, resolveNameColor(sender))
                         .hoverEvent(HoverEvent.showText(
                                 Component.text("Klicken um ", NamedTextColor.GRAY)
-                                        .append(Component.text(sender.getName(), NamedTextColor.YELLOW))
+                                        .append(Component.text(realName, NamedTextColor.YELLOW))
                                         .append(Component.text(" anzuschreiben", NamedTextColor.GRAY))))
                         .clickEvent(ClickEvent.suggestCommand(
-                                "/msg " + sender.getName() + " "))
+                                "/msg " + realName + " "))
         );
+        if (modView && alias != null) {
+            builder.append(Component.text(" - " + realName, NamedTextColor.DARK_GRAY));
+        }
 
         // Trennzeichen + Nachricht
         builder.append(Component.text(" » ", NamedTextColor.DARK_GRAY));
@@ -225,7 +224,7 @@ public class ChatManager {
     private Component buildDeletedMessage(ChatEntry entry, String originalText) {
         return Component.text()
                 .append(Component.text("[GELÖSCHT] ", NamedTextColor.RED, TextDecoration.BOLD))
-                .append(Component.text(entry.senderName + " » ", NamedTextColor.DARK_GRAY))
+                .append(Component.text(entry.senderModeratorName + " » ", NamedTextColor.DARK_GRAY))
                 .append(Component.text(originalText, NamedTextColor.GRAY, TextDecoration.STRIKETHROUGH))
                 .hoverEvent(HoverEvent.showText(Component.text(
                         "Gelöscht von " + entry.deletedBy + "\nGrund: " + entry.deletedReason,
@@ -237,42 +236,13 @@ public class ChatManager {
     //  Hilfsmethoden
     // ══════════════════════════════════════════════════════════════════════════
 
-    private String resolvePrefix(Player player) {
-        try {
-            @SuppressWarnings("unchecked")
-            Class<Object> cls = (Class<Object>)
-                    Class.forName("net.milkbowl.vault.chat.Chat");
-            Object vault = plugin.getServer().getServicesManager().load(cls);
-            if (vault != null) {
-                String p = (String) cls
-                        .getMethod("getPlayerPrefix",
-                                org.bukkit.World.class, Player.class)
-                        .invoke(vault, player.getWorld(), player);
-                if (p != null && !p.isBlank()) return p;
-            }
-        } catch (Exception ignored) {}
-
-        if (player.hasPermission("dmb.admin"))         return lang.getMessage("minecraft.chat.prefix-admin");
-        if (player.hasPermission("dmb.ban"))           return lang.getMessage("minecraft.chat.prefix-mod");
-        if (player.hasPermission("dmb.chat.moderate")) return lang.getMessage("minecraft.chat.prefix-support");
-        return lang.getMessage("minecraft.chat.prefix-player");
-    }
-
     private TextColor resolveNameColor(Player player) {
-        if (player.isOp() || player.hasPermission("dmb.admin")) return NamedTextColor.RED;
-        if (player.hasPermission("dmb.ban"))                     return NamedTextColor.BLUE;
-        if (player.hasPermission("dmb.chat.moderate"))           return NamedTextColor.AQUA;
+        // Chat deliberately does not reveal ranks, OP status, or permissions.
         return NamedTextColor.WHITE;
     }
 
     private boolean isMod(Player p) {
         return p.hasPermission("dmb.chat.moderate") || p.hasPermission("dmb.admin");
-    }
-
-    private static Component legacy(String s) {
-        return LegacyComponentSerializer.legacySection()
-                .deserialize(org.bukkit.ChatColor
-                        .translateAlternateColorCodes('&', s));
     }
 
     private static String truncate(String s, int max) {
@@ -291,6 +261,7 @@ public class ChatManager {
         public final UUID   id;
         public final UUID   senderUuid;
         public final String senderName;
+        public final String senderModeratorName;
         public final String raw;
         public final long   timestamp;
 
@@ -300,11 +271,12 @@ public class ChatManager {
         public final SignedMessage signedMessage;
         private final Map<UUID, String> moderatorViews = new ConcurrentHashMap<>();
 
-        ChatEntry(UUID id, UUID senderUuid, String senderName, String raw, long ts,
+        ChatEntry(UUID id, UUID senderUuid, String senderName, String senderModeratorName, String raw, long ts,
                   SignedMessage signedMessage) {
             this.id         = id;
             this.senderUuid = senderUuid;
             this.senderName = senderName;
+            this.senderModeratorName = senderModeratorName;
             this.raw        = raw;
             this.timestamp  = ts;
             this.signedMessage = signedMessage;

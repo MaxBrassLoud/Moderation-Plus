@@ -18,6 +18,15 @@ database:
 language:
   default: "de-DE"
 
+# Externe Skin-Bilder werden über MineSkin signiert, damit Minecraft-Clients sie anzeigen.
+# Einen API-Schlüssel erhältst du unter https://account.mineskin.org/keys .
+# Ohne Schlüssel funktionieren Minecraft-Namen und /skin default weiterhin.
+skin:
+  mineskin-api-key: ""
+  # Schreibt detaillierte /skin-Diagnosen in die Server-Konsole.
+  # Nur bei der Fehlersuche aktivieren; dabei werden Spieler- und Aliasnamen geloggt.
+  debug: false
+
 # HTTP-API. Sie ist absichtlich standardmäßig ausgeschaltet und nur an localhost gebunden.
 # Zum Aktivieren: enabled: true setzen und mindestens einen langen, zufälligen Schlüssel
 # unter keys eintragen. Der Schlüssel wird über X-API-Key oder Authorization: Bearer <key>

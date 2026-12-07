@@ -402,12 +402,6 @@ minecraft:
     # ─── Chat-System ────────────────────────────────────────
   chat:
 
-    # Prefix-Labels je Rang (werden vor dem Namen angezeigt)
-    prefix-admin: "&8[&4&lADMIN&8]"
-    prefix-mod: "&8[&9MOD&8]"
-    prefix-support: "&8[&bSUPPORT&8]"
-    prefix-player: "&8[&7SPIELER&8]"
-
     # Namenfarben je Rang
     namecolor-admin: "&c"
     namecolor-mod: "&9"

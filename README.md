@@ -16,6 +16,9 @@ Moderation-Plus ist ein Paper-Plugin mit Werkzeugen für die Moderation direkt a
 - Paper kompatibel mit `1.21.3-R0.1-SNAPSHOT`
 - Java 21 oder neuer
 - Optional: Simple Voice Chat für Voice-Mutes und Vault für Rechte-/Chat-Integration
+- Für `/skin`: [PacketEvents 2.14.0+](https://modrinth.com/plugin/packetevents) (unterstützt Minecraft 26.3). Der eigene Client behält aus Sicherheitsgründen seine angemeldete Identität; Skin und Alias sind für andere Spieler sichtbar, ohne den signierten Chat zu beeinträchtigen.
+
+Bei Skin-Problemen kann `skin.debug: true` in der `config.yml` gesetzt werden. Die Konsole protokolliert dann die Mojang-Abfrage, das Vorliegen einer Signatur sowie jeden PlayerInfo-Refresh, aber keine Texturwerte, Signaturen oder API-Schlüssel.
 
 ## Installation
 
@@ -88,6 +91,7 @@ Das Inventar-`PUT` nimmt eine vollständige, einfache Slotliste an. Nicht aufgef
 | `/punishment ...` | Sanktionsdefinitionen verwalten. |
 | `/chatdelete`, `/chattp` | Chat moderieren. |
 | `/vanish`, `/adminmode` | Team-Modi umschalten. |
+| `/skin <Minecraft-Name\|Skin-URL\|default\|reset>` | Eigenen Skin aus einem Minecraft-Konto setzen, einen direkten PNG-Skin-Link verwenden, Vanilla nutzen (`default`) oder mit `reset` den vor dem ersten Wechsel gespeicherten Skin und Namen wiederherstellen. Für Skin-URLs wird `skin.mineskin-api-key` in der `config.yml` benötigt; Skindex-Download-Links funktionieren. |
 | `/invsee <spieler>` | Inventar inspizieren. |
 | `/whitelist ...` | Whitelist lokal verwalten. |
 | `/maintenance ...` | Wartungsmodus steuern und planen. |

@@ -4,7 +4,7 @@ main: de.maxbrassloud.moderationplus.ModerationPlusPlugin
 api-version: '1.21'
 authors: [MaxBrassLoud]
 description: '${description}'
-softdepend: [SimpleVoiceChat, Vault]
+softdepend: [SimpleVoiceChat, Vault, packetevents]
 commands:
   adminmode: {description: Toggle administrator mode, permission: dmb.adminmode, aliases: [am]}
   whitelist: {description: Manage the server whitelist, permission: dmb.whitelist}
@@ -21,9 +21,11 @@ commands:
   chatdelete: {description: Delete a chat message, permission: dmb.chat.moderate}
   chattp: {description: Teleport to a chat sender, permission: dmb.chat.moderate}
   maintenance: {description: Plan, start, and configure maintenance windows, permission: dmb.maintenance, aliases: [wartung]}
+  skin: {description: Set your skin from a Minecraft name or skin URL, permission: dmb.skin}
   apiuser: {description: Create or change your Moderation-Plus panel password, permission: dmb.apiuser}
 permissions:
-  dmb.admin: {description: Full Moderation-Plus access, default: op, children: {dmb.whitelist.all: true, dmb.vanish.all: true, dmb.ban.all: true, dmb.kick: true, dmb.warn: true, dmb.punishment.all: true, dmb.mute: true, dmb.unmute: true, dmb.invsee: true, dmb.adminmode: true, dmb.chat.moderate: true, dmb.maintenance.all: true}}
+  dmb.admin: {description: Full Moderation-Plus access, default: op, children: {dmb.whitelist.all: true, dmb.vanish.all: true, dmb.ban.all: true, dmb.kick: true, dmb.warn: true, dmb.punishment.all: true, dmb.mute: true, dmb.unmute: true, dmb.invsee: true, dmb.adminmode: true, dmb.chat.moderate: true, dmb.maintenance.all: true, dmb.skin: true}}
+  dmb.skin: {description: Change your own skin, default: op}
   dmb.maintenance: {description: Manage maintenance mode and MOTDs, default: op}
   dmb.maintenance.bypass: {description: Join while maintenance mode is active, default: op}
   dmb.maintenance.all: {default: op, children: {dmb.maintenance: true, dmb.maintenance.bypass: true}}

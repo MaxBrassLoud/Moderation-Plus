@@ -3,13 +3,14 @@ plugins {
     id("com.gradleup.shadow") version "8.3.6"
 }
 group = "de.maxbrassloud"
-version = "0.2"
+version = "0.3"
 description = "Moderation-Plus – Minecraft moderation tools"
 repositories {
     mavenCentral()
     maven("https://repo.papermc.io/repository/maven-public/")
     maven("https://maven.maxhenkel.de/repository/public")
     maven("https://jitpack.io")
+    maven("https://repo.codemc.io/repository/maven-releases/")
 }
 dependencies {
     compileOnly("io.papermc.paper:paper-api:1.21.3-R0.1-SNAPSHOT")
@@ -24,6 +25,7 @@ dependencies {
     compileOnly("org.jetbrains:annotations:26.0.1")
     compileOnly("com.github.MilkBowl:VaultAPI:1.7.1")
     compileOnly("org.checkerframework:checker-qual:3.48.3")
+    compileOnly("com.github.retrooper:packetevents-spigot:2.14.0")
 }
 java { toolchain.languageVersion = JavaLanguageVersion.of(21) }
 tasks {

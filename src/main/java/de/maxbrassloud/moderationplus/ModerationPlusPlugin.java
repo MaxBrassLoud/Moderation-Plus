@@ -32,6 +32,10 @@ import de.maxbrassloud.moderationplus.features.punishment.command.PunishmentComm
 import de.maxbrassloud.moderationplus.features.punishment.command.WarnCommand;
 import de.maxbrassloud.moderationplus.features.punishment.service.PunishmentManager;
 import de.maxbrassloud.moderationplus.features.punishment.ui.PunishmentMenu;
+import de.maxbrassloud.moderationplus.features.skin.command.SkinCommand;
+import de.maxbrassloud.moderationplus.features.skin.listener.IdentityDeathListener;
+import de.maxbrassloud.moderationplus.features.skin.listener.SkinJoinListener;
+import de.maxbrassloud.moderationplus.features.skin.service.PacketEventsSkinBridge;
 import de.maxbrassloud.moderationplus.features.vanish.command.VanishCommand;
 import de.maxbrassloud.moderationplus.features.vanish.listener.VanishJoinQuitListener;
 import de.maxbrassloud.moderationplus.features.vanish.listener.VanishProtectionListener;
@@ -51,6 +55,7 @@ public final class ModerationPlusPlugin extends JavaPlugin {
     private MaintenanceBossBar maintenanceBossBar;
     private RestApiServer restApiServer;
     private ApiPanelAccessManager apiPanelAccessManager;
+    private PacketEventsSkinBridge packetEventsSkinBridge;
 
     @Override
     public void onEnable() {
@@ -69,6 +74,12 @@ public final class ModerationPlusPlugin extends JavaPlugin {
             getServer().getPluginManager().disablePlugin(this);
             return;
         }
+        if (getServer().getPluginManager().isPluginEnabled("packetevents")) {
+            packetEventsSkinBridge = new PacketEventsSkinBridge(this);
+            getLogger().info("PacketEvents-Skin- und Nameplate-Refresh aktiviert.");
+        } else {
+            getLogger().warning("PacketEvents 2.14.0+ nicht gefunden: /skin ist deaktiviert, damit keine defekten Skins gespeichert werden.");
+        }
         punishmentMenu = new PunishmentMenu(this);
         registerCommands();
         registerListeners();
@@ -81,6 +92,7 @@ public final class ModerationPlusPlugin extends JavaPlugin {
     @Override
     public void onDisable() {
         if (restApiServer != null) restApiServer.stop();
+        if (packetEventsSkinBridge != null) packetEventsSkinBridge.shutdown();
         if (services != null) services.stop();
         if (modeStatusBossBar != null) modeStatusBossBar.shutdown();
         if (maintenanceManager != null) maintenanceManager.shutdown();
@@ -104,6 +116,7 @@ public final class ModerationPlusPlugin extends JavaPlugin {
         register("chatdelete", new ChatDeleteCommand(this));
         register("chattp", new ChatTpCommand(this));
         register("maintenance", new MaintenanceCommand(this));
+        register("skin", new SkinCommand(this));
         register("apiuser", new ApiUserCommand(this));
     }
 
@@ -120,6 +133,8 @@ public final class ModerationPlusPlugin extends JavaPlugin {
         getServer().getPluginManager().registerEvents(new VanishJoinQuitListener(this), this);
         getServer().getPluginManager().registerEvents(new VanishProtectionListener(this), this);
         getServer().getPluginManager().registerEvents(new PlayerJoinListener(this), this);
+        getServer().getPluginManager().registerEvents(new IdentityDeathListener(this), this);
+        getServer().getPluginManager().registerEvents(new SkinJoinListener(this), this);
         getServer().getPluginManager().registerEvents(new MaintenanceMotdListener(this), this);
         getServer().getPluginManager().registerEvents(punishmentMenu, this);
     }
@@ -140,4 +155,5 @@ public final class ModerationPlusPlugin extends JavaPlugin {
     public MaintenanceBossBar getMaintenanceBossBar() { return maintenanceBossBar; }
     public ApiPanelAccessManager getApiPanelAccessManager() { return apiPanelAccessManager; }
     public RestApiServer getRestApiServer() { return restApiServer; }
+    public PacketEventsSkinBridge getPacketEventsSkinBridge() { return packetEventsSkinBridge; }
 }

@@ -2,6 +2,7 @@ package de.maxbrassloud.moderationplus.features.player.listener;
 
 import de.maxbrassloud.moderationplus.ModerationPlusPlugin;
 import de.maxbrassloud.moderationplus.core.localization.LanguageManager;
+import de.maxbrassloud.moderationplus.features.skin.command.SkinCommand;
 import de.maxbrassloud.moderationplus.features.whitelist.service.WhitelistManager;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
@@ -65,9 +66,9 @@ public class PlayerJoinListener implements Listener {
 
         if (!player.hasPlayedBefore()) {
             event.setJoinMessage(lang.getMessage("minecraft.join.first-join")
-                    .replace("{player}", player.getName()));
+                    .replace("{player}", SkinCommand.getVisibleName(plugin, player)));
             player.sendMessage(lang.getMessage("minecraft.join.welcome")
-                    .replace("{player}", player.getName()));
+                    .replace("{player}", SkinCommand.getVisibleName(plugin, player)));
         }
     }
 
