@@ -28,6 +28,7 @@ import java.time.Duration;
 import java.util.Base64;
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
@@ -39,6 +40,9 @@ public final class SkinCommand implements CommandExecutor, TabCompleter {
     private static final HttpClient HTTP = HttpClient.newBuilder()
             .connectTimeout(Duration.ofSeconds(10))
             .build();
+    /** Original display names are kept while an alias is active so reset does not remove another plugin's formatting. */
+    private static final ConcurrentHashMap<UUID, Optional<net.kyori.adventure.text.Component>> originalDisplayNames =
+            new ConcurrentHashMap<>();
 
     private final ModerationPlusPlugin plugin;
     private final ConcurrentHashMap<UUID, Long> skinRequests = new ConcurrentHashMap<>();
@@ -117,6 +121,7 @@ public final class SkinCommand implements CommandExecutor, TabCompleter {
                     String previousName = getVisibleName(plugin, player);
                     saveSkin(player, accountSkin.url(), accountSkin.slim(), accountSkin.value(), accountSkin.signature(), accountName);
                     applyOwnTexture(player, accountSkin.value(), accountSkin.signature());
+                    refreshDisplayName(plugin, player);
                     refreshTabName(plugin, player);
                     refreshSkinForViewers(plugin, player);
                     logDebug("Signierte Textur von " + accountName + " für " + player.getName()
@@ -214,6 +219,7 @@ public final class SkinCommand implements CommandExecutor, TabCompleter {
                         String previousName = getVisibleName(plugin, player);
                         saveSkin(player, generatedSkin.url(), generatedSkin.slim(), generatedSkin.value(), generatedSkin.signature(), null);
                         applyOwnTexture(player, generatedSkin.value(), generatedSkin.signature());
+                        refreshDisplayName(plugin, player);
                         refreshTabName(plugin, player);
                         refreshSkinForViewers(plugin, player);
                         logDebug("Signierte MineSkin-Textur für " + player.getName()
@@ -261,6 +267,7 @@ public final class SkinCommand implements CommandExecutor, TabCompleter {
         plugin.getConfig().set(skinPath(player) + ".default", true);
         plugin.saveConfig();
         applyOwnDefaultTexture(player);
+        refreshDisplayName(plugin, player);
         refreshTabName(plugin, player);
         refreshSkinForViewers(plugin, player);
         announceIdentityChange(player, previousName);
@@ -280,6 +287,7 @@ public final class SkinCommand implements CommandExecutor, TabCompleter {
         plugin.getConfig().set(skinPath(player), null);
         plugin.getConfig().set(originalPath(player), null);
         plugin.saveConfig();
+        refreshDisplayName(plugin, player);
         refreshTabName(plugin, player);
         refreshSkinForViewers(plugin, player);
         announceIdentityChange(player, previousName);
@@ -397,6 +405,24 @@ public final class SkinCommand implements CommandExecutor, TabCompleter {
         return alias == null ? player.getName() : alias + " - " + player.getName();
     }
 
+    /**
+     * Bukkit/Paper messages and other plugin broadcasts use the display name
+     * instead of the player-info profile rewritten for viewers.
+     * Keep that name in sync with the alias without losing a pre-existing name
+     * supplied by another plugin when the disguise is removed.
+     */
+    public static void refreshDisplayName(ModerationPlusPlugin plugin, Player player) {
+        String alias = getAlias(plugin, player);
+        if (alias == null) {
+            Optional<net.kyori.adventure.text.Component> original = originalDisplayNames.remove(player.getUniqueId());
+            if (original != null) player.displayName(original.orElse(null));
+            return;
+        }
+
+        originalDisplayNames.putIfAbsent(player.getUniqueId(), Optional.ofNullable(player.displayName()));
+        player.displayName(net.kyori.adventure.text.Component.text(alias));
+    }
+
     /** Shows the selected identity and the accountable real name in the server tab list. */
     public static void refreshTabName(ModerationPlusPlugin plugin, Player player) {
         String alias = getAlias(plugin, player);
@@ -430,6 +456,7 @@ public final class SkinCommand implements CommandExecutor, TabCompleter {
         if (saved == null) return;
         if (saved.getBoolean("default")) {
             applyOwnDefaultTexture(player);
+            refreshDisplayName(plugin, player);
             refreshTabName(plugin, player);
             refreshSkinForViewers(plugin, player);
             return;
@@ -452,6 +479,7 @@ public final class SkinCommand implements CommandExecutor, TabCompleter {
                         signature == null || signature.isBlank() ? null : signature));
                 player.setPlayerProfile(profile);
             }
+            refreshDisplayName(plugin, player);
             refreshTabName(plugin, player);
             refreshSkinForViewers(plugin, player);
         } catch (IOException exception) {

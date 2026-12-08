@@ -33,6 +33,9 @@ import de.maxbrassloud.moderationplus.features.punishment.command.WarnCommand;
 import de.maxbrassloud.moderationplus.features.punishment.service.PunishmentManager;
 import de.maxbrassloud.moderationplus.features.punishment.ui.PunishmentMenu;
 import de.maxbrassloud.moderationplus.features.skin.command.SkinCommand;
+import de.maxbrassloud.moderationplus.features.skin.command.SkinMessageCommand;
+import de.maxbrassloud.moderationplus.features.skin.listener.SkinAdvancementListener;
+import de.maxbrassloud.moderationplus.features.skin.listener.SkinAliasPrivateMessageListener;
 import de.maxbrassloud.moderationplus.features.skin.listener.IdentityDeathListener;
 import de.maxbrassloud.moderationplus.features.skin.listener.SkinJoinListener;
 import de.maxbrassloud.moderationplus.features.skin.service.PacketEventsSkinBridge;
@@ -42,6 +45,7 @@ import de.maxbrassloud.moderationplus.features.vanish.listener.VanishProtectionL
 import de.maxbrassloud.moderationplus.features.vanish.service.VanishManager;
 import de.maxbrassloud.moderationplus.features.whitelist.command.WhitelistCommand;
 import de.maxbrassloud.moderationplus.features.whitelist.service.WhitelistManager;
+import io.papermc.paper.plugin.lifecycle.event.types.LifecycleEvents;
 import org.bukkit.command.PluginCommand;
 import org.bukkit.plugin.java.JavaPlugin;
 
@@ -56,6 +60,7 @@ public final class ModerationPlusPlugin extends JavaPlugin {
     private RestApiServer restApiServer;
     private ApiPanelAccessManager apiPanelAccessManager;
     private PacketEventsSkinBridge packetEventsSkinBridge;
+    private SkinAliasPrivateMessageListener skinAliasPrivateMessageListener;
 
     @Override
     public void onEnable() {
@@ -81,6 +86,9 @@ public final class ModerationPlusPlugin extends JavaPlugin {
             getLogger().warning("PacketEvents 2.14.0+ nicht gefunden: /skin ist deaktiviert, damit keine defekten Skins gespeichert werden.");
         }
         punishmentMenu = new PunishmentMenu(this);
+        skinAliasPrivateMessageListener = new SkinAliasPrivateMessageListener(this);
+        getLifecycleManager().registerEventHandler(LifecycleEvents.COMMANDS,
+                event -> SkinMessageCommand.register(event.registrar(), skinAliasPrivateMessageListener));
         registerCommands();
         registerListeners();
         apiPanelAccessManager = new ApiPanelAccessManager(this);
@@ -134,6 +142,8 @@ public final class ModerationPlusPlugin extends JavaPlugin {
         getServer().getPluginManager().registerEvents(new VanishProtectionListener(this), this);
         getServer().getPluginManager().registerEvents(new PlayerJoinListener(this), this);
         getServer().getPluginManager().registerEvents(new IdentityDeathListener(this), this);
+        getServer().getPluginManager().registerEvents(new SkinAdvancementListener(this), this);
+        getServer().getPluginManager().registerEvents(skinAliasPrivateMessageListener, this);
         getServer().getPluginManager().registerEvents(new SkinJoinListener(this), this);
         getServer().getPluginManager().registerEvents(new MaintenanceMotdListener(this), this);
         getServer().getPluginManager().registerEvents(punishmentMenu, this);

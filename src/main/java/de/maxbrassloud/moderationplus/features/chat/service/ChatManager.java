@@ -152,10 +152,12 @@ public class ChatManager {
                 Component.text(visibleName, resolveNameColor(sender))
                         .hoverEvent(HoverEvent.showText(
                                 Component.text("Klicken um ", NamedTextColor.GRAY)
-                                        .append(Component.text(realName, NamedTextColor.YELLOW))
+                                        // The tooltip is visible to every recipient. Do not
+                                        // expose the accountable Bukkit account behind an alias.
+                                        .append(Component.text(visibleName, NamedTextColor.YELLOW))
                                         .append(Component.text(" anzuschreiben", NamedTextColor.GRAY))))
                         .clickEvent(ClickEvent.suggestCommand(
-                                "/msg " + realName + " "))
+                                "/msg " + visibleName + " "))
         );
         if (modView && alias != null) {
             builder.append(Component.text(" - " + realName, NamedTextColor.DARK_GRAY));

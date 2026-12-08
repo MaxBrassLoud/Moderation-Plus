@@ -3,7 +3,7 @@ plugins {
     id("com.gradleup.shadow") version "8.3.6"
 }
 group = "de.maxbrassloud"
-version = "0.3"
+version = "0.3.1"
 description = "Moderation-Plus – Minecraft moderation tools"
 repositories {
     mavenCentral()
