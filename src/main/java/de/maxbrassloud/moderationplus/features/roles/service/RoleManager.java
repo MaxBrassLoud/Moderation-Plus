@@ -29,6 +29,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.regex.Pattern;
 
 /**
  * File-backed roles with Bukkit permission attachments. An attachment is part of
@@ -38,6 +39,7 @@ import java.util.UUID;
 public final class RoleManager {
     private static final String TEAM_PREFIX = "mpr";
     private static final LegacyComponentSerializer FORMAT = LegacyComponentSerializer.legacyAmpersand();
+    private static final Pattern ROLE_NAME = Pattern.compile("[a-z0-9_-]{1,32}");
 
     private final ModerationPlusPlugin plugin;
     private final File rolesFile;
@@ -219,10 +221,75 @@ public final class RoleManager {
 
     public RoleDefinition role(String roleName) { return roles.get(normalize(roleName)); }
     public List<String> roleNames() { return roles.values().stream().map(RoleDefinition::name).sorted().toList(); }
+    public String defaultRoleName() { return defaultRole; }
     public boolean isDefaultRole(String roleName) { return normalize(roleName).equals(defaultRole); }
     public List<String> availablePermissionNodes() {
         return plugin.getServer().getPluginManager().getPermissions().stream()
                 .map(Permission::getName).sorted(String.CASE_INSENSITIVE_ORDER).toList();
+    }
+
+    /**
+     * Creates or updates a role and immediately reapplies every affected presentation and permission attachment.
+     * Role IDs deliberately use a conservative character set because they are also YAML keys and API path segments.
+     */
+    public RoleDefinition saveRole(String previousName, RoleDefinition requested) {
+        return saveRole(previousName, requested, false);
+    }
+
+    /** Saves a role and, when requested, makes it the default in the same file write and refresh. */
+    public RoleDefinition saveRole(String previousName, RoleDefinition requested, boolean makeDefault) {
+        String previous = normalize(previousName);
+        String name = normalize(requested.name());
+        if (!ROLE_NAME.matcher(name).matches() || name.equals("default")) {
+            throw new IllegalArgumentException("Die Rollen-ID darf nur Kleinbuchstaben, Zahlen, _ und - enthalten (maximal 32 Zeichen); 'default' ist reserviert.");
+        }
+        if (!previous.isEmpty() && !roles.containsKey(previous)) throw new IllegalArgumentException("Die Rolle existiert nicht.");
+        if (previous.isEmpty() && roles.containsKey(name)) throw new IllegalArgumentException("Eine Rolle mit dieser ID existiert bereits.");
+        if (!previous.isEmpty() && !previous.equals(name) && roles.containsKey(name)) {
+            throw new IllegalArgumentException("Eine Rolle mit dieser ID existiert bereits.");
+        }
+
+        RoleDefinition sanitized = new RoleDefinition(name, requested.weight(),
+                text(requested.tabPrefix()), text(requested.chatPrefix()), text(requested.nameplatePrefix()),
+                text(requested.tabSuffix()), text(requested.chatSuffix()), text(requested.nameplateSuffix()),
+                cleanPermissions(requested.permissions()));
+        if (!previous.isEmpty() && !previous.equals(name)) {
+            String oldKey = roleConfigurationKey(previous);
+            if (oldKey != null) configuration.set("roles." + oldKey, null);
+            renameAssignments(previous, name);
+            if (previous.equals(defaultRole)) {
+                defaultRole = name;
+                configuration.set("settings.default-role", name);
+            }
+        }
+        if (makeDefault) {
+            defaultRole = name;
+            configuration.set("settings.default-role", name);
+            removeRoleFromAssignments(name);
+        }
+        writeRole(sanitized);
+        saveAndReload();
+        return role(name);
+    }
+
+    /** Removes a non-default role and clears it from all persisted player assignments. */
+    public void deleteRole(String roleName) {
+        String name = normalize(roleName);
+        if (!roles.containsKey(name)) throw new IllegalArgumentException("Die Rolle existiert nicht.");
+        if (name.equals(defaultRole)) throw new IllegalArgumentException("Die Standardrolle kann nicht gelöscht werden. Lege zuerst eine andere Standardrolle fest.");
+        String key = roleConfigurationKey(name);
+        if (key != null) configuration.set("roles." + key, null);
+        removeRoleFromAssignments(name);
+        saveAndReload();
+    }
+
+    /** Changes the role that every player receives implicitly. */
+    public void setDefaultRole(String roleName) {
+        String name = normalize(roleName);
+        if (!roles.containsKey(name)) throw new IllegalArgumentException("Die Rolle existiert nicht.");
+        configuration.set("settings.default-role", name);
+        removeRoleFromAssignments(name);
+        saveAndReload();
     }
 
     public Component chatPrefix(Player player) { return component(presentationRole(player).map(RoleDefinition::chatPrefix).orElse("")); }
@@ -348,6 +415,78 @@ public final class RoleManager {
             throw new IllegalStateException("roles.yml konnte nicht gespeichert werden.", exception);
         }
     }
+
+    private void writeRole(RoleDefinition role) {
+        String base = "roles." + role.name();
+        configuration.set(base + ".role.name", role.name());
+        configuration.set(base + ".role.weight", role.weight());
+        configuration.set(base + ".prefix.tab", role.tabPrefix());
+        configuration.set(base + ".prefix.chat", role.chatPrefix());
+        configuration.set(base + ".prefix.nameplate", role.nameplatePrefix());
+        configuration.set(base + ".suffix.tab", role.tabSuffix());
+        configuration.set(base + ".suffix.chat", role.chatSuffix());
+        configuration.set(base + ".suffix.nameplate", role.nameplateSuffix());
+        configuration.set(base + ".permissions", role.permissions());
+    }
+
+    private void renameAssignments(String oldName, String newName) {
+        ConfigurationSection users = configuration.getConfigurationSection("users");
+        if (users == null) return;
+        for (String uuid : users.getKeys(false)) {
+            List<String> assigned = users.getStringList(uuid + ".roles");
+            boolean changed = false;
+            List<String> updated = new ArrayList<>();
+            for (String role : assigned) {
+                String replacement = normalize(role).equals(oldName) ? newName : role;
+                changed |= !replacement.equals(role);
+                if (!updated.contains(replacement)) updated.add(replacement);
+            }
+            if (changed) configuration.set("users." + uuid + ".roles", updated);
+        }
+    }
+
+    private void removeRoleFromAssignments(String roleName) {
+        ConfigurationSection users = configuration.getConfigurationSection("users");
+        if (users == null) return;
+        for (String uuid : new ArrayList<>(users.getKeys(false))) {
+            List<String> assigned = users.getStringList(uuid + ".roles");
+            List<String> updated = assigned.stream().filter(role -> !normalize(role).equals(roleName)).toList();
+            if (updated.size() == assigned.size()) continue;
+            if (updated.isEmpty()) configuration.set("users." + uuid, null);
+            else configuration.set("users." + uuid + ".roles", updated);
+        }
+    }
+
+    private String roleConfigurationKey(String roleName) {
+        ConfigurationSection rolesSection = configuration.getConfigurationSection("roles");
+        if (rolesSection == null) return null;
+        for (String key : rolesSection.getKeys(false)) {
+            ConfigurationSection section = rolesSection.getConfigurationSection(key);
+            if (section != null && normalize(section.getString("role.name", key)).equals(roleName)) return key;
+        }
+        return null;
+    }
+
+    private void saveAndReload() {
+        try {
+            configuration.save(rolesFile);
+        } catch (IOException exception) {
+            throw new IllegalStateException("roles.yml konnte nicht gespeichert werden.", exception);
+        }
+        reload();
+    }
+
+    private static List<String> cleanPermissions(Collection<String> permissions) {
+        if (permissions == null) return List.of();
+        List<String> result = new ArrayList<>();
+        for (String permission : permissions) {
+            String node = permission == null ? "" : permission.trim();
+            if (!node.isEmpty() && !result.contains(node)) result.add(node);
+        }
+        return List.copyOf(result);
+    }
+
+    private static String text(String value) { return value == null ? "" : value; }
 
     /** Re-renders only cosmetic role data; actual Bukkit permissions are untouched. */
     public void refreshPresentation(Player player) { applyPresentation(player); }

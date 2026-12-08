@@ -10,6 +10,7 @@ import com.sun.net.httpserver.HttpServer;
 import de.maxbrassloud.moderationplus.ModerationPlusPlugin;
 import de.maxbrassloud.moderationplus.features.inventory.storage.OfflineInventoryStore;
 import de.maxbrassloud.moderationplus.features.resourcepack.service.ResourcePackManager;
+import de.maxbrassloud.moderationplus.features.roles.service.RoleManager;
 import org.bukkit.Bukkit;
 import org.bukkit.OfflinePlayer;
 import org.bukkit.entity.Player;
@@ -116,16 +117,22 @@ public final class RestApiServer {
 
     private Object route(String method, String path, JsonObject body) throws Exception {
         if (method.equals("GET") && path.equals("/health")) return Map.of("status", "ok", "plugin", plugin.getDescription().getVersion());
-        if (method.equals("GET") && path.equals("/features")) return Map.of("endpoints", List.of("players", "inventories", "whitelist", "maintenance", "moderation", "commands"));
+        if (method.equals("GET") && path.equals("/features")) return Map.of("endpoints", List.of("players", "inventories", "whitelist", "maintenance", "moderation", "roles", "commands"));
         if (method.equals("GET") && path.equals("/players")) return onServer(() -> players());
         if (method.equals("GET") && path.equals("/players/offline")) return onServer(() -> offlinePlayers());
         if (method.equals("GET") && path.equals("/auth/me")) return Map.of("authenticated", true);
         if (method.equals("GET") && path.equals("/whitelist")) return onServer(() -> whitelist());
         if (method.equals("GET") && path.equals("/maintenance")) return onServer(() -> maintenance());
+        if (method.equals("GET") && path.equals("/roles")) return onServer(this::roles);
+        if (method.equals("POST") && path.equals("/roles")) return onServer(() -> createRole(body));
 
         String[] parts = Arrays.stream(path.split("/")).filter(s -> !s.isBlank()).toArray(String[]::new);
         if (parts.length == 2 && parts[0].equals("players") && method.equals("GET")) return onServer(() -> player(parts[1]));
         if (parts.length == 3 && parts[0].equals("players") && parts[2].equals("history") && method.equals("GET")) return onServer(() -> history(parts[1]));
+        if (parts.length == 3 && parts[0].equals("players") && parts[2].equals("roles")) {
+            if (method.equals("GET")) return onServer(() -> playerRoles(parts[1]));
+            if (method.equals("PUT")) return onServer(() -> updatePlayerRoles(parts[1], body));
+        }
         if (parts.length == 3 && parts[0].equals("players") && parts[2].equals("actions") && method.equals("POST")) return onServer(() -> playerAction(parts[1], body));
         if (parts.length == 3 && parts[0].equals("players") && parts[2].equals("vanish")) {
             if (method.equals("POST")) return onServer(() -> setVanish(parts[1], true));
@@ -149,6 +156,11 @@ public final class RestApiServer {
         }
         if (parts.length == 2 && parts[0].equals("maintenance") && method.equals("POST")) return onServer(() -> maintenanceAction(parts[1], body));
         if (parts.length == 2 && parts[0].equals("moderation") && method.equals("POST")) return onServer(() -> moderation(parts[1], body));
+        if (parts.length == 2 && parts[0].equals("roles") && parts[1].equals("default") && method.equals("PUT")) return onServer(() -> setDefaultRole(body));
+        if (parts.length == 2 && parts[0].equals("roles")) {
+            if (method.equals("PUT")) return onServer(() -> updateRole(parts[1], body));
+            if (method.equals("DELETE")) return onServer(() -> deleteRole(parts[1]));
+        }
         if (path.equals("/commands") && method.equals("POST")) return onServer(() -> command(body));
         throw new ApiException(404, "not_found");
     }
@@ -241,6 +253,100 @@ public final class RestApiServer {
         return result;
     }
 
+    private Map<String, Object> roles() {
+        RoleManager manager = plugin.getRoleManager();
+        List<Map<String, Object>> definitions = manager.roleNames().stream()
+                .map(name -> roleView(manager.role(name), manager.isDefaultRole(name))).toList();
+        return Map.of("defaultRole", manager.defaultRoleName(), "roles", definitions,
+                "permissions", manager.availablePermissionNodes());
+    }
+
+    private Map<String, Object> createRole(JsonObject body) {
+        try {
+            RoleManager manager = plugin.getRoleManager();
+            RoleManager.RoleDefinition saved = manager.saveRole("", roleFromBody(body, ""), booleanValue(body, "default", false));
+            return roleView(manager.role(saved.name()), manager.isDefaultRole(saved.name()));
+        } catch (IllegalArgumentException exception) {
+            throw new ApiException(400, exception.getMessage());
+        }
+    }
+
+    private Map<String, Object> updateRole(String previousName, JsonObject body) {
+        try {
+            RoleManager manager = plugin.getRoleManager();
+            RoleManager.RoleDefinition existing = manager.role(previousName);
+            if (existing == null) throw new ApiException(404, "role_not_found");
+            RoleManager.RoleDefinition saved = manager.saveRole(previousName, roleFromBody(body, existing.name()), booleanValue(body, "default", false));
+            return roleView(manager.role(saved.name()), manager.isDefaultRole(saved.name()));
+        } catch (IllegalArgumentException exception) {
+            throw new ApiException(400, exception.getMessage());
+        }
+    }
+
+    private Map<String, Object> deleteRole(String name) {
+        try {
+            plugin.getRoleManager().deleteRole(name);
+            return Map.of("deleted", true, "role", name);
+        } catch (IllegalArgumentException exception) {
+            throw new ApiException(400, exception.getMessage());
+        }
+    }
+
+    private Map<String, Object> setDefaultRole(JsonObject body) {
+        String name = requiredString(body, "role");
+        try {
+            plugin.getRoleManager().setDefaultRole(name);
+        } catch (IllegalArgumentException exception) {
+            throw new ApiException(400, exception.getMessage());
+        }
+        RoleManager.RoleDefinition role = plugin.getRoleManager().role(name);
+        return roleView(role, true);
+    }
+
+    private Map<String, Object> playerRoles(String name) {
+        OfflinePlayer player = knownPlayer(name);
+        RoleManager manager = plugin.getRoleManager();
+        return Map.of("player", player.getName(), "assignedRoles", manager.assignedRoleNames(player.getUniqueId()),
+                "effectiveRoles", manager.effectiveRoles(player.getUniqueId()).stream().map(RoleManager.RoleDefinition::name).toList(),
+                "defaultRole", manager.defaultRoleName());
+    }
+
+    private Map<String, Object> updatePlayerRoles(String name, JsonObject body) {
+        if (!body.has("roles") || !body.get("roles").isJsonArray()) throw new ApiException(400, "roles_array_required");
+        RoleManager manager = plugin.getRoleManager();
+        List<String> requested = new ArrayList<>();
+        for (JsonElement element : body.getAsJsonArray("roles")) {
+            if (!element.isJsonPrimitive()) throw new ApiException(400, "invalid_role");
+            String role = element.getAsString();
+            if (manager.role(role) == null || manager.isDefaultRole(role)) throw new ApiException(400, "unknown_or_default_role");
+            requested.add(role);
+        }
+        OfflinePlayer player = knownPlayer(name);
+        manager.setRoles(player, requested);
+        return playerRoles(player.getName());
+    }
+
+    private RoleManager.RoleDefinition roleFromBody(JsonObject body, String fallbackName) {
+        String name = body.has("name") ? requiredString(body, "name") : fallbackName;
+        if (name.isBlank()) throw new ApiException(400, "name_required");
+        if (!body.has("permissions") || !body.get("permissions").isJsonArray()) throw new ApiException(400, "permissions_array_required");
+        List<String> permissions = new ArrayList<>();
+        for (JsonElement element : body.getAsJsonArray("permissions")) {
+            if (!element.isJsonPrimitive()) throw new ApiException(400, "invalid_permission");
+            permissions.add(element.getAsString());
+        }
+        return new RoleManager.RoleDefinition(name, integer(body, "weight", 0),
+                string(body, "tabPrefix", ""), string(body, "chatPrefix", ""), string(body, "nameplatePrefix", ""),
+                string(body, "tabSuffix", ""), string(body, "chatSuffix", ""), string(body, "nameplateSuffix", ""), permissions);
+    }
+
+    private Map<String, Object> roleView(RoleManager.RoleDefinition role, boolean defaultRole) {
+        return Map.of("name", role.name(), "weight", role.weight(), "tabPrefix", role.tabPrefix(),
+                "chatPrefix", role.chatPrefix(), "nameplatePrefix", role.nameplatePrefix(),
+                "tabSuffix", role.tabSuffix(), "chatSuffix", role.chatSuffix(), "nameplateSuffix", role.nameplateSuffix(),
+                "permissions", role.permissions(), "default", defaultRole);
+    }
+
     private Map<String, Object> maintenanceAction(String action, JsonObject body) {
         var manager = plugin.getMaintenanceManager(); String reason = string(body, "reason", "Kein Grund angegeben");
         Long duration = duration(body);
@@ -305,7 +411,22 @@ public final class RestApiServer {
     private ItemStack[] onlineInventory(Player player) { ItemStack[] result = new ItemStack[54]; System.arraycopy(player.getInventory().getStorageContents(), 0, result, 0, 36); ItemStack[] armor = player.getInventory().getArmorContents(); result[36] = armor[0]; result[37] = armor[1]; result[38] = armor[2]; result[39] = armor[3]; result[40] = player.getInventory().getItemInOffHand(); return result; }
     private void setOnlineInventory(Player player, ItemStack[] input) { player.getInventory().setStorageContents(Arrays.copyOf(input, 36)); player.getInventory().setArmorContents(new ItemStack[]{input[36], input[37], input[38], input[39]}); player.getInventory().setItemInOffHand(input[40]); }
 
-    private <T> T onServer(Callable<T> call) throws Exception { if (Bukkit.isPrimaryThread()) return call.call(); try { return Bukkit.getScheduler().callSyncMethod(plugin, call).get(10, TimeUnit.SECONDS); } catch (TimeoutException exception) { throw new ApiException(503, "server_thread_timeout"); } }
+    private <T> T onServer(Callable<T> call) throws Exception {
+        if (Bukkit.isPrimaryThread()) return call.call();
+        try {
+            return Bukkit.getScheduler().callSyncMethod(plugin, call).get(10, TimeUnit.SECONDS);
+        } catch (TimeoutException exception) {
+            throw new ApiException(503, "server_thread_timeout");
+        } catch (InterruptedException exception) {
+            Thread.currentThread().interrupt();
+            throw new ApiException(503, "server_thread_interrupted");
+        } catch (ExecutionException exception) {
+            Throwable cause = exception.getCause();
+            if (cause instanceof ApiException apiException) throw apiException;
+            if (cause instanceof RuntimeException runtimeException) throw runtimeException;
+            throw new ApiException(500, "server_task_failed");
+        }
+    }
     private boolean authorized(HttpExchange exchange) { if (panelSession(exchange) != null) return true; String key = exchange.getRequestHeaders().getFirst("X-API-Key"); if (key == null) { String auth = exchange.getRequestHeaders().getFirst("Authorization"); if (auth != null && auth.regionMatches(true, 0, "Bearer ", 0, 7)) key = auth.substring(7); } if (key == null) return false; byte[] given = key.getBytes(StandardCharsets.UTF_8); for (String configured : plugin.getConfig().getStringList("api.keys")) if (configured != null && MessageDigest.isEqual(given, configured.getBytes(StandardCharsets.UTF_8))) return true; return false; }
     private Map<String, Object> login(HttpExchange exchange, JsonObject body) { String username = requiredString(body, "username"); if (!plugin.getApiPanelAccessManager().verify(username, requiredString(body, "password"))) throw new ApiException(401, "invalid_credentials"); String id = UUID.randomUUID().toString().replace("-", ""); sessions.put(id, new PanelSession(username, System.currentTimeMillis() + TimeUnit.HOURS.toMillis(8))); exchange.getResponseHeaders().add("Set-Cookie", "mp_panel=" + id + "; Path=/; HttpOnly; SameSite=Strict; Max-Age=28800"); return Map.of("loggedIn", true, "username", username); }
     private void logout(HttpExchange exchange) { PanelSession session = panelSession(exchange); if (session != null) sessions.entrySet().removeIf(entry -> entry.getValue() == session); exchange.getResponseHeaders().add("Set-Cookie", "mp_panel=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0"); }
@@ -315,6 +436,7 @@ public final class RestApiServer {
     private static String token(String value) { return value.replaceAll("[\\r\\n\\u0000]", " ").replace(' ', '_'); }
     private static String string(JsonObject body, String key, String fallback) { return body.has(key) && !body.get(key).isJsonNull() ? body.get(key).getAsString() : fallback; }
     private static String requiredString(JsonObject body, String key) { String value = string(body, key, "").trim(); if (value.isEmpty()) throw new ApiException(400, key + "_required"); return value; }
+    private static boolean booleanValue(JsonObject body, String key, boolean fallback) { return body.has(key) && !body.get(key).isJsonNull() ? body.get(key).getAsBoolean() : fallback; }
     private static int integer(JsonObject body, String key, int fallback) { return body.has(key) ? body.get(key).getAsInt() : fallback; }
     private static int requiredInt(JsonObject body, String key) { if (!body.has(key)) throw new ApiException(400, key + "_required"); return body.get(key).getAsInt(); }
     private static double requiredDouble(JsonObject body, String key) { if (!body.has(key)) throw new ApiException(400, key + "_required"); return body.get(key).getAsDouble(); }

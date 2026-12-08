@@ -46,7 +46,7 @@ Der Schlüssel muss als `X-API-Key` oder `Authorization: Bearer <key>` gesendet 
 
 ### Web-Panel
 
-Nach der Aktivierung ist das Panel unter `http://127.0.0.1:8765/` erreichbar. Ein OP erstellt seinen persönlichen Zugang im Spiel mit `/apiuser <Passwort>` (mindestens 12 Zeichen). Als Benutzername gilt immer der eigene Minecraft-Name; die Passwörter werden ausschließlich als PBKDF2-Hash gespeichert. Das Panel verwaltet Spieler, Online- und Offline-Inventare, Enderchests, Verstöße, Punkte, Wartung und Moderationsaktionen. Die erweiterte Inventaransicht erlaubt die vollständige Bukkit-Item-Serialisierung inklusive Name, Lore und Verzauberungen.
+Nach der Aktivierung ist das Panel unter `http://127.0.0.1:8765/` erreichbar. Ein OP erstellt seinen persönlichen Zugang im Spiel mit `/apiuser <Passwort>` (mindestens 12 Zeichen). Als Benutzername gilt immer der eigene Minecraft-Name; die Passwörter werden ausschließlich als PBKDF2-Hash gespeichert. Das Panel verwaltet Spieler, Online- und Offline-Inventare, Enderchests, Verstöße, Punkte, Wartung und Moderationsaktionen. Unter **Rollen & Rechte** lassen sich Rollen erstellen, umbenennen, gewichten und löschen, Prä- und Suffixe bearbeiten, Berechtigungen suchen bzw. hinzufügen und Zusatzrollen direkt Spielern zuweisen. Änderungen werden gespeichert und sofort auf Online-Spieler angewendet. Die erweiterte Inventaransicht erlaubt die vollständige Bukkit-Item-Serialisierung inklusive Name, Lore und Verzauberungen.
 
 Alle Pfade beginnen mit `/api/v1`. Minecraft-Änderungen laufen sicher auf dem Server-Hauptthread.
 
@@ -63,6 +63,10 @@ Alle Pfade beginnen mit `/api/v1`. Minecraft-Änderungen laufen sicher auf dem S
 | `GET` | `/maintenance` | Wartungsstatus |
 | `POST` | `/maintenance/start`, `/maintenance/schedule`, `/maintenance/stop` | Wartung starten, planen, beenden |
 | `POST` | `/moderation/ban`, `/unban`, `/kick`, `/warn`, `/mute`, `/unmute` | Moderation ausführen |
+| `GET`, `POST` | `/roles` | Rollen und registrierte Permission-Nodes lesen bzw. eine Rolle anlegen |
+| `PUT`, `DELETE` | `/roles/{role}` | Rolle ändern (inklusive Umbenennen) bzw. löschen |
+| `PUT` | `/roles/default` | Standardrolle setzen |
+| `GET`, `PUT` | `/players/{name}/roles` | Explizite Rollen eines Spielers lesen bzw. ersetzen |
 | `POST` | `/commands` | Erlaubte bestehende Moderationsbefehle ausführen |
 
 Beispiele:
@@ -108,7 +112,7 @@ Die Einträge `prefix.tab`, `prefix.chat`, `prefix.nameplate` sowie die gleichar
 
 Unter `permissions` können alle Bukkit-Permission-Nodes stehen, auch von anderen installierten Plugins. Beim Start und mit `/role reload` erzeugt das Plugin `available-permissions.yml` als durchsuchbare Übersicht der registrierten Nodes. Die Berechtigungen werden über Bukkit-`PermissionAttachment`s gesetzt und gelten damit für Plugins, die die normale Bukkit-Permissionsprüfung verwenden.
 
-Beispiele: `/role add Steve moderator`, `/role set Steve moderator administrator`, `/role remove Steve moderator` und `/role permissions essentials`. Die Konfiguration selbst wird mit `/role reload` übernommen. Zum Vergeben wird `dmb.role.manage` benötigt.
+Für die tägliche Verwaltung empfiehlt sich die Panel-Ansicht **Rollen & Rechte**: Sie bearbeitet `roles.yml` sicher, zeigt alle aktuell registrierten Permission-Nodes und übernimmt Änderungen sofort. Die Befehle bleiben als Alternative verfügbar, etwa `/role add Steve moderator`, `/role set Steve moderator administrator`, `/role remove Steve moderator` und `/role permissions essentials`. Änderungen, die weiter manuell in `roles.yml` vorgenommen werden, werden mit `/role reload` übernommen. Zum Vergeben im Spiel wird `dmb.role.manage` benötigt.
 
 Bei einer Identitätsverkleidung mit `/skin <Minecraft-Name>` zeigt der Spieler standardmäßig die Rolle `mitglied`, während alle echten Berechtigungen unverändert bleiben. Mit `/skin role <Rolle>` oder `/skin <Minecraft-Name> <Rolle>` kann er eine sichtbare Rolle bis zur Höhe seiner tatsächlichen höchsten Rolle wählen; höher gewichtete Rollen werden abgelehnt.
 
