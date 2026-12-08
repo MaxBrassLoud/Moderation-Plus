@@ -10,6 +10,7 @@ Moderation-Plus ist ein Paper-Plugin mit Werkzeugen für die Moderation direkt a
 - Vanish, Adminmodus und persistente Status-Bossbar.
 - Wartungsmodus mit Zeitplanung, MOTD und Zugangs-Ausnahmen für das Team.
 - Inventarinspektion und lokale Whitelist-Verwaltung.
+- Dateibasierte Rollen mit Gewichtung, Prä-/Suffixen und Berechtigungen anderer Bukkit-Plugins.
 
 ## Voraussetzungen
 
@@ -30,7 +31,7 @@ Die Standarddatenbank ist SQLite; MySQL kann in der Konfiguration aktiviert werd
 
 ## REST-API
 
-Die REST-API startet automatisch, sobald entweder ein API-Key oder ein Panel-Konto existiert. Unter `api` kann ein langer, zufälliger Schlüssel eingetragen werden:
+Der HTTP-Server startet automatisch, sobald entweder ein API-Key, ein Panel-Konto oder das eingebettete Rollen-Pack aktiviert ist. Die API selbst bleibt ohne Schlüssel oder Panel-Sitzung geschützt. Unter `api` kann ein langer, zufälliger Schlüssel eingetragen werden:
 
 ```yml
 api:
@@ -95,5 +96,24 @@ Das Inventar-`PUT` nimmt eine vollständige, einfache Slotliste an. Nicht aufgef
 | `/invsee <spieler>` | Inventar inspizieren. |
 | `/whitelist ...` | Whitelist lokal verwalten. |
 | `/maintenance ...` | Wartungsmodus steuern und planen. |
+| `/role ...` | Rollen vergeben, prüfen und aus `roles.yml` neu laden. |
 
 Die vollständige Rechte-Struktur steht in `src/main/resources/plugin.yml`.
+
+## Rollen und Rechte
+
+Beim ersten Start legt Moderation-Plus `plugins/Moderation-Plus/roles.yml` an. Dort sind Rollen über ihre dauerhafte interne ID `role.name` konfiguriert; `role.weight` sortiert Spieler absteigend im Tab. Eine höhere Gewichtung erscheint somit weiter oben.
+
+Die Einträge `prefix.tab`, `prefix.chat`, `prefix.nameplate` sowie die gleichartigen `suffix`-Einträge steuern die jeweilige Anzeige. Alle unterstützen `&`-Farbcodes. Ein leerer Nameplate-Wert aktiviert keine Nametag-Teamformatierung. Da Nameplates über das Haupt-Scoreboard laufen, sollte nur ein Plugin Teams für Nametags verwalten.
+
+Unter `permissions` können alle Bukkit-Permission-Nodes stehen, auch von anderen installierten Plugins. Beim Start und mit `/role reload` erzeugt das Plugin `available-permissions.yml` als durchsuchbare Übersicht der registrierten Nodes. Die Berechtigungen werden über Bukkit-`PermissionAttachment`s gesetzt und gelten damit für Plugins, die die normale Bukkit-Permissionsprüfung verwenden.
+
+Beispiele: `/role add Steve moderator`, `/role set Steve moderator administrator`, `/role remove Steve moderator` und `/role permissions essentials`. Die Konfiguration selbst wird mit `/role reload` übernommen. Zum Vergeben wird `dmb.role.manage` benötigt.
+
+Bei einer Identitätsverkleidung mit `/skin <Minecraft-Name>` zeigt der Spieler standardmäßig die Rolle `mitglied`, während alle echten Berechtigungen unverändert bleiben. Mit `/skin role <Rolle>` oder `/skin <Minecraft-Name> <Rolle>` kann er eine sichtbare Rolle bis zur Höhe seiner tatsächlichen höchsten Rolle wählen; höher gewichtete Rollen werden abgelehnt.
+
+## Eingebettetes Rollen-Pack
+
+Die Plugin-JAR enthält das Rollen-Pack mit den Symbolen für Mitglied, VIP, Builder, Moderator, Entwickler, Administrator und Owner. Es wird unverändert unter `/resource-pack/Moderation-Plus-Ranks.zip` über den eingebauten HTTP-Server ausgeliefert. Die Standardrollen in `roles.yml` verwenden diese Symbole bereits als Präfixe.
+
+Für die automatische Auslieferung muss `resource-pack.public-url` in `config.yml` auf die aus Sicht der Spieler erreichbare Adresse dieses Endpunkts gesetzt werden. Bei externen Spielern benötigt der Server dafür üblicherweise eine öffentliche HTTPS-Adresse und einen erreichbaren `api.bind-address`; `127.0.0.1` funktioniert nur auf dem Server selbst. Danach sendet das Plugin das Pack beim Betreten automatisch und mit der SHA-1-Prüfsumme aus der eingebetteten ZIP.

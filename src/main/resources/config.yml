@@ -41,6 +41,18 @@ api:
   # Web-Panel-Konten werden durch /apiuser <Passwort> als OP im Spiel erstellt.
   panel-users: {}
 
+# Das eingebaute Rollen-Pack wird auf demselben HTTP-Server unter
+# /resource-pack/Moderation-Plus-Ranks.zip angeboten. Damit externe Spieler es
+# laden können, muss api.bind-address erreichbar sein (typisch 0.0.0.0) und
+# public-url die von ihren Clients erreichbare HTTPS- oder HTTP-Adresse enthalten.
+# Beispiel: http://127.0.0.1:8765/resource-pack/Moderation-Plus-Ranks.zip
+resource-pack:
+  enabled: true
+  public-url: ""
+  send-on-join: true
+  force: true
+  prompt: "&eDieser Server verwendet das Moderation-Plus-Rollen-Pack."
+
 whitelist-enabled: true
 
 # Wartungsmodus: Nur OPs oder Spieler mit dmb.maintenance.bypass dürfen beitreten.

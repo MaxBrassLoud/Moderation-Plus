@@ -74,7 +74,10 @@ public class ChatManager {
             }
             return buildComponent(sender, message, entry.id, moderator);
         }
-        return Component.text(SkinCommand.getModeratorDisplayName(plugin, sender) + " » ", NamedTextColor.GRAY)
+        return plugin.getRoleManager().chatPrefix(sender)
+                .append(Component.text(SkinCommand.getModeratorDisplayName(plugin, sender), NamedTextColor.GRAY))
+                .append(plugin.getRoleManager().chatSuffix(sender))
+                .append(Component.text(" » ", NamedTextColor.GRAY))
                 .append(message);
     }
 
@@ -148,6 +151,7 @@ public class ChatManager {
         String realName = sender.getName();
         String alias = SkinCommand.getAlias(plugin, sender);
         String visibleName = SkinCommand.getVisibleName(plugin, sender);
+        builder.append(plugin.getRoleManager().chatPrefix(sender));
         builder.append(
                 Component.text(visibleName, resolveNameColor(sender))
                         .hoverEvent(HoverEvent.showText(
@@ -162,6 +166,7 @@ public class ChatManager {
         if (modView && alias != null) {
             builder.append(Component.text(" - " + realName, NamedTextColor.DARK_GRAY));
         }
+        builder.append(plugin.getRoleManager().chatSuffix(sender));
 
         // Trennzeichen + Nachricht
         builder.append(Component.text(" » ", NamedTextColor.DARK_GRAY));

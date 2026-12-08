@@ -23,8 +23,9 @@ commands:
   maintenance: {description: Plan, start, and configure maintenance windows, permission: dmb.maintenance, aliases: [wartung]}
   skin: {description: Set your skin from a Minecraft name or skin URL, permission: dmb.skin}
   apiuser: {description: Create or change your Moderation-Plus panel password, permission: dmb.apiuser}
+  role: {description: Manage Moderation-Plus roles, permission: dmb.role.manage, aliases: [roles]}
 permissions:
-  dmb.admin: {description: Full Moderation-Plus access, default: op, children: {dmb.whitelist.all: true, dmb.vanish.all: true, dmb.ban.all: true, dmb.kick: true, dmb.warn: true, dmb.punishment.all: true, dmb.mute: true, dmb.unmute: true, dmb.invsee: true, dmb.adminmode: true, dmb.chat.moderate: true, dmb.maintenance.all: true, dmb.skin: true}}
+  dmb.admin: {description: Full Moderation-Plus access, default: op, children: {dmb.whitelist.all: true, dmb.vanish.all: true, dmb.ban.all: true, dmb.kick: true, dmb.warn: true, dmb.punishment.all: true, dmb.mute: true, dmb.unmute: true, dmb.invsee: true, dmb.adminmode: true, dmb.chat.moderate: true, dmb.maintenance.all: true, dmb.skin: true, dmb.role.manage: true}}
   dmb.skin: {description: Change your own skin, default: op}
   dmb.maintenance: {description: Manage maintenance mode and MOTDs, default: op}
   dmb.maintenance.bypass: {description: Join while maintenance mode is active, default: op}
@@ -54,3 +55,4 @@ permissions:
   dmb.ban.all: {default: op, children: {dmb.ban: true, dmb.unban: true}}
   dmb.chat.moderate: {default: op}
   dmb.apiuser: {description: Create a local web-panel account for your Minecraft name, default: op}
+  dmb.role.manage: {description: Manage file-backed roles and role assignments, default: op}

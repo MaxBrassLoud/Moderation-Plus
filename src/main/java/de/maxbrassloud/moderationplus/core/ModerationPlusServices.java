@@ -10,6 +10,7 @@ import de.maxbrassloud.moderationplus.features.punishment.service.DefaultPunishm
 import de.maxbrassloud.moderationplus.core.localization.LanguageManager;
 import de.maxbrassloud.moderationplus.features.mute.service.MuteManager;
 import de.maxbrassloud.moderationplus.features.punishment.service.PunishmentManager;
+import de.maxbrassloud.moderationplus.features.roles.service.RoleManager;
 import de.maxbrassloud.moderationplus.features.whitelist.service.WhitelistManager;
 
 /**
@@ -28,6 +29,7 @@ public final class ModerationPlusServices {
     private AdminModeManager adminModeManager;
     private InventoryStoreManager inventoryStoreManager;
     private ChatManager chatManager;
+    private RoleManager roleManager;
 
     public ModerationPlusServices(ModerationPlusPlugin plugin) {
         this.plugin = plugin;
@@ -50,6 +52,8 @@ public final class ModerationPlusServices {
         whitelistManager = new WhitelistManager(plugin);
         adminModeManager = new AdminModeManager(plugin);
         inventoryStoreManager = new InventoryStoreManager(plugin);
+        roleManager = new RoleManager(plugin);
+        roleManager.initialize();
         chatManager = new ChatManager(plugin);
 
         new DefaultPunishmentsLoader(plugin).loadDefaults();
@@ -59,6 +63,7 @@ public final class ModerationPlusServices {
     public void stop() {
         if (vanishManager != null) vanishManager.shutdown();
         if (muteManager != null) muteManager.shutdown();
+        if (roleManager != null) roleManager.shutdown();
         if (databaseManager != null) databaseManager.disconnect();
     }
 
@@ -71,4 +76,5 @@ public final class ModerationPlusServices {
     public AdminModeManager adminMode() { return adminModeManager; }
     public InventoryStoreManager inventories() { return inventoryStoreManager; }
     public ChatManager chat() { return chatManager; }
+    public RoleManager roles() { return roleManager; }
 }

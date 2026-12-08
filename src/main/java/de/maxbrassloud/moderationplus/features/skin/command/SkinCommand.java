@@ -66,12 +66,23 @@ public final class SkinCommand implements CommandExecutor, TabCompleter {
             player.sendMessage("§cDas Skin-Feature benötigt PacketEvents 2.14.0 oder neuer auf dem Server.");
             return true;
         }
-        if (args.length != 1) {
-            player.sendMessage("§eVerwendung: /skin <Minecraft-Name|Skin-URL|default|reset>");
+        if (args.length == 0 || args.length > 2) {
+            usage(player);
             return true;
         }
 
         String source = args[0].trim();
+        if (source.equalsIgnoreCase("role") || source.equalsIgnoreCase("rolle")) {
+            changeDisguiseRole(player, args);
+            return true;
+        }
+        String requestedRole = args.length == 2 ? args[1].trim() : null;
+        if (requestedRole != null && (!MINECRAFT_NAME.matcher(source).matches()
+                || !plugin.getRoleManager().selectableDisguiseRoleNames(player).contains(requestedRole.toLowerCase(Locale.ROOT)))) {
+            player.sendMessage("§cDiese sichtbare Rolle ist nicht verfügbar. Du kannst nur eine gleich- oder niedriger gewichtete Rolle wählen.");
+            player.sendMessage("§7Erlaubt: §f" + String.join(", ", plugin.getRoleManager().selectableDisguiseRoleNames(player)));
+            return true;
+        }
         long requestId = nextRequestId(player);
         logDebug("Neue /skin-Anfrage von " + player.getName() + " (Quelle: "
                 + (isHttpUrl(source) ? "URL" : source) + ", Anfrage " + requestId + ").");
@@ -82,7 +93,7 @@ public final class SkinCommand implements CommandExecutor, TabCompleter {
         } else if (isHttpUrl(source)) {
             applyUrlSkin(player, source, requestId);
         } else if (MINECRAFT_NAME.matcher(source).matches()) {
-            applyAccountSkin(player, source, requestId);
+            applyAccountSkin(player, source, requestId, requestedRole);
         } else {
             resetToDefault(player);
             player.sendMessage("§e\"" + source + "§e\" kann kein Minecraft-Konto sein – Vanilla-Skin wurde verwendet.");
@@ -90,7 +101,7 @@ public final class SkinCommand implements CommandExecutor, TabCompleter {
         return true;
     }
 
-    private void applyAccountSkin(Player player, String accountName, long requestId) {
+    private void applyAccountSkin(Player player, String accountName, long requestId, @Nullable String requestedRole) {
         logDebug("Löse Mojang-Profil für " + accountName + " auf.");
         player.sendMessage("§7Lade den Skin von §e" + accountName + "§7 …");
         CompletableFuture.supplyAsync(() -> lookupAccountSkin(accountName)).whenComplete((accountSkin, error) ->
@@ -120,6 +131,7 @@ public final class SkinCommand implements CommandExecutor, TabCompleter {
                     }
                     String previousName = getVisibleName(plugin, player);
                     saveSkin(player, accountSkin.url(), accountSkin.slim(), accountSkin.value(), accountSkin.signature(), accountName);
+                    plugin.getRoleManager().beginDisguise(player, requestedRole);
                     applyOwnTexture(player, accountSkin.value(), accountSkin.signature());
                     refreshDisplayName(plugin, player);
                     refreshTabName(plugin, player);
@@ -425,14 +437,7 @@ public final class SkinCommand implements CommandExecutor, TabCompleter {
 
     /** Shows the selected identity and the accountable real name in the server tab list. */
     public static void refreshTabName(ModerationPlusPlugin plugin, Player player) {
-        String alias = getAlias(plugin, player);
-        if (alias == null) {
-            player.playerListName(null);
-            return;
-        }
-        player.playerListName(net.kyori.adventure.text.Component.text(alias)
-                .append(net.kyori.adventure.text.Component.text(" - " + player.getName(),
-                        net.kyori.adventure.text.format.NamedTextColor.DARK_GRAY)));
+        plugin.getRoleManager().refreshPresentation(player);
     }
 
     /** Announces an identity switch like a leave followed by a join, unless vanish intentionally hides all presence. */
@@ -509,9 +514,44 @@ public final class SkinCommand implements CommandExecutor, TabCompleter {
     @Override
     public @Nullable List<String> onTabComplete(@NotNull CommandSender sender, @NotNull Command command,
                                                   @NotNull String alias, @NotNull String[] args) {
-        if (args.length != 1 || !sender.hasPermission("dmb.skin")) return List.of();
-        String query = args[0].toLowerCase(Locale.ROOT);
-        return List.of("default", "reset").stream().filter(option -> option.startsWith(query)).toList();
+        if (!(sender instanceof Player player) || !sender.hasPermission("dmb.skin")) return List.of();
+        if (args.length == 1) {
+            String query = args[0].toLowerCase(Locale.ROOT);
+            return List.of("default", "reset", "role").stream().filter(option -> option.startsWith(query)).toList();
+        }
+        if (args.length == 2 && (args[0].equalsIgnoreCase("role") || MINECRAFT_NAME.matcher(args[0]).matches())) {
+            String query = args[1].toLowerCase(Locale.ROOT);
+            return plugin.getRoleManager().selectableDisguiseRoleNames(player).stream()
+                    .filter(role -> role.startsWith(query)).toList();
+        }
+        return List.of();
+    }
+
+    private void changeDisguiseRole(Player player, String[] args) {
+        if (getAlias(plugin, player) == null) {
+            player.sendMessage("§cDu musst zuerst mit /skin <Minecraft-Name> eine andere Identität annehmen.");
+            return;
+        }
+        List<String> allowed = plugin.getRoleManager().selectableDisguiseRoleNames(player);
+        if (args.length == 1) {
+            player.sendMessage("§7Sichtbare Rolle: §f" + plugin.getRoleManager().displayedDisguiseRoleName(player));
+            player.sendMessage("§7Erlaubt: §f" + String.join(", ", allowed));
+            return;
+        }
+        if (args.length != 2 || !allowed.contains(args[1].toLowerCase(Locale.ROOT))
+                || !plugin.getRoleManager().setDisguiseRole(player, args[1])) {
+            player.sendMessage("§cDiese sichtbare Rolle ist nicht verfügbar. Du kannst nur eine gleich- oder niedriger gewichtete Rolle wählen.");
+            return;
+        }
+        refreshTabName(plugin, player);
+        refreshSkinForViewers(plugin, player);
+        player.sendMessage("§aSichtbare Rolle auf §f" + plugin.getRoleManager().displayedDisguiseRoleName(player) + " §agesetzt. Deine Rechte bleiben unverändert.");
+    }
+
+    private void usage(Player player) {
+        player.sendMessage("§e/skin <Minecraft-Name> [sichtbare Rolle]");
+        player.sendMessage("§e/skin <Skin-URL|default|reset>");
+        player.sendMessage("§e/skin role [Rolle] §8– §7sichtbare Rolle während einer Verkleidung ändern");
     }
 
     private record GeneratedSkin(String url, boolean slim, String value, String signature) { }

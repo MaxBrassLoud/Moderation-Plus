@@ -1,0 +1,106 @@
+# Moderation-Plus Rollen
+#
+# role.name ist die interne, dauerhafte Rollen-ID. Sie wird bei Spielern gespeichert.
+# role.weight bestimmt die Reihenfolge: ein höheres Gewicht steht weiter oben in der Tab-Liste.
+# Jeder Spieler erhält zusätzlich settings.default-role. Weitere Rollen werden mit /role add vergeben.
+#
+# Alle Textwerte unterstützen die Minecraft-Farbcodes mit &. Leere prefix/suffix-Werte blenden
+# den jeweiligen Bereich aus. Nameplates werden über Teams des Haupt-Scoreboards gesetzt.
+# permissions akzeptiert Bukkit-Permissions beliebiger installierter Plugins, z. B. essentials.home.
+# Ein vorangestelltes - verweigert eine Berechtigung; bei mehreren Rollen überschreibt die höhere Rolle.
+
+settings:
+  default-role: "mitglied"
+
+roles:
+  mitglied:
+    role.name: "mitglied"
+    role.weight: 0
+    prefix:
+      tab: " &7"
+      chat: " &7"
+      nameplate: " &7"
+    suffix:
+      tab: ""
+      chat: ""
+      nameplate: ""
+    permissions:
+      - "dmb.skin"
+
+  vip:
+    role.name: "vip"
+    role.weight: 10
+    prefix:
+      tab: " &6"
+      chat: " &6"
+      nameplate: " &6"
+    suffix: {tab: "", chat: "", nameplate: ""}
+    permissions: []
+
+  builder:
+    role.name: "builder"
+    role.weight: 25
+    prefix:
+      tab: " &e"
+      chat: " &e"
+      nameplate: " &e"
+    suffix: {tab: "", chat: "", nameplate: ""}
+    permissions: []
+
+  moderator:
+    role.name: "moderator"
+    role.weight: 50
+    prefix:
+      tab: " &2"
+      chat: " &2"
+      nameplate: " &2"
+    suffix:
+      tab: ""
+      chat: ""
+      nameplate: ""
+    permissions:
+      - "dmb.mute"
+      - "dmb.unmute"
+      - "dmb.warn"
+      - "dmb.kick"
+      - "dmb.chat.moderate"
+
+  developer:
+    role.name: "developer"
+    role.weight: 75
+    prefix:
+      tab: " &b"
+      chat: " &b"
+      nameplate: " &b"
+    suffix: {tab: "", chat: "", nameplate: ""}
+    permissions: []
+
+  administrator:
+    role.name: "administrator"
+    role.weight: 100
+    prefix:
+      tab: " &4"
+      chat: " &4"
+      nameplate: " &4"
+    suffix:
+      tab: ""
+      chat: ""
+      nameplate: ""
+    permissions:
+      - "dmb.admin"
+      - "dmb.role.manage"
+
+  owner:
+    role.name: "owner"
+    role.weight: 150
+    prefix:
+      tab: " &4"
+      chat: " &4"
+      nameplate: " &4"
+    suffix: {tab: "", chat: "", nameplate: ""}
+    permissions:
+      - "dmb.admin"
+      - "dmb.role.manage"
+
+# UUID-basierte Zuweisungen. Diese Sektion und /role werden automatisch gepflegt.
+users: {}

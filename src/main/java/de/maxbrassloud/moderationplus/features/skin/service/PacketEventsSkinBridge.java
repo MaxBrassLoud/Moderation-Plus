@@ -108,7 +108,8 @@ public final class PacketEventsSkinBridge {
         if (saved.getBoolean("default")) {
             // An empty texture-property list deliberately makes the vanilla
             // client choose Steve or Alex for this UUID.
-            overrides.put(subject.getUniqueId(), new SkinOverride(subject.getName(), subject.getName(), List.of()));
+            overrides.put(subject.getUniqueId(), new SkinOverride(subject.getName(), subject.getName(),
+                    plugin.getRoleManager().tabPrefix(subject), plugin.getRoleManager().tabSuffix(subject), List.of()));
             unsignedTextureWarnings.remove(subject.getUniqueId());
             logDebug("Verwende für " + subject.getName() + " den Vanilla-Skin.");
             return;
@@ -137,6 +138,7 @@ public final class PacketEventsSkinBridge {
         String alias = saved.getString("alias", "").trim();
         String visibleName = alias.isEmpty() ? subject.getName() : alias;
         overrides.put(subject.getUniqueId(), new SkinOverride(subject.getName(), visibleName,
+                plugin.getRoleManager().tabPrefix(subject), plugin.getRoleManager().tabSuffix(subject),
                 List.of(new TextureProperty("textures", textureValue, signature))));
         logDebug("Signierte Textur für " + subject.getName() + " vorbereitet (sichtbarer Name: "
                 + visibleName + ").");
@@ -188,7 +190,7 @@ public final class PacketEventsSkinBridge {
     }
 
     private Component tabName(SkinOverride override, boolean moderator) {
-        Component name = Component.text(override.visibleName());
+        Component name = override.tabPrefix().append(Component.text(override.visibleName())).append(override.tabSuffix());
         if (moderator && !override.visibleName().equals(override.realName())) {
             name = name.append(Component.text(" - " + override.realName(), NamedTextColor.DARK_GRAY));
         }
@@ -201,5 +203,6 @@ public final class PacketEventsSkinBridge {
         }
     }
 
-    private record SkinOverride(String realName, String visibleName, List<TextureProperty> textures) { }
+    private record SkinOverride(String realName, String visibleName, Component tabPrefix, Component tabSuffix,
+                                List<TextureProperty> textures) { }
 }

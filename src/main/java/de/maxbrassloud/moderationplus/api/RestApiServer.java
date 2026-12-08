@@ -9,6 +9,7 @@ import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
 import de.maxbrassloud.moderationplus.ModerationPlusPlugin;
 import de.maxbrassloud.moderationplus.features.inventory.storage.OfflineInventoryStore;
+import de.maxbrassloud.moderationplus.features.resourcepack.service.ResourcePackManager;
 import org.bukkit.Bukkit;
 import org.bukkit.OfflinePlayer;
 import org.bukkit.entity.Player;
@@ -40,7 +41,8 @@ public final class RestApiServer {
         boolean hasApiKey = keys.stream().anyMatch(key -> key != null && !key.isBlank());
         boolean hasPanelUser = plugin.getConfig().getConfigurationSection("api.panel-users") != null
                 && !plugin.getConfig().getConfigurationSection("api.panel-users").getKeys(false).isEmpty();
-        if (!hasApiKey && !hasPanelUser) {
+        boolean hasHostedResourcePack = plugin.getResourcePackManager().isHosted();
+        if (!hasApiKey && !hasPanelUser && !hasHostedResourcePack) {
             plugin.getLogger().info("REST-API wartet auf einen API-Key oder ein Panel-Konto (/apiuser <Passwort> als OP).");
             return;
         }
@@ -51,9 +53,11 @@ public final class RestApiServer {
             executor = Executors.newVirtualThreadPerTaskExecutor();
             server.setExecutor(executor);
             server.createContext("/api/v1", this::handle);
+            server.createContext(ResourcePackManager.ENDPOINT, this::handleResourcePack);
             server.createContext("/", this::handlePanel);
             server.start();
             plugin.getLogger().info("REST-API gestartet auf http://" + bind + ":" + port + "/api/v1");
+            if (hasHostedResourcePack) plugin.getLogger().info("Rollen-Pack wird unter " + ResourcePackManager.ENDPOINT + " ausgeliefert.");
         } catch (IOException exception) {
             plugin.getLogger().severe("REST-API konnte nicht gestartet werden: " + exception.getMessage());
         }
@@ -93,6 +97,20 @@ public final class RestApiServer {
             exchange.getResponseHeaders().set("Cache-Control", "no-store");
             exchange.sendResponseHeaders(200, page.length);
             exchange.getResponseBody().write(page);
+        } finally { exchange.close(); }
+    }
+
+    /** Public by design: Minecraft clients cannot attach the panel's API credentials to a pack download. */
+    private void handleResourcePack(HttpExchange exchange) throws IOException {
+        try {
+            if (!exchange.getRequestMethod().equals("GET")) { exchange.sendResponseHeaders(405, -1); return; }
+            byte[] archive = plugin.getResourcePackManager().archive();
+            if (archive == null || !plugin.getResourcePackManager().isHosted()) { exchange.sendResponseHeaders(404, -1); return; }
+            exchange.getResponseHeaders().set("Content-Type", "application/zip");
+            exchange.getResponseHeaders().set("Cache-Control", "public, max-age=3600");
+            exchange.getResponseHeaders().set("Content-Disposition", "attachment; filename=Moderation-Plus-Ranks.zip");
+            exchange.sendResponseHeaders(200, archive.length);
+            exchange.getResponseBody().write(archive);
         } finally { exchange.close(); }
     }
 

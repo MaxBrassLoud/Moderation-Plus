@@ -32,6 +32,11 @@ import de.maxbrassloud.moderationplus.features.punishment.command.PunishmentComm
 import de.maxbrassloud.moderationplus.features.punishment.command.WarnCommand;
 import de.maxbrassloud.moderationplus.features.punishment.service.PunishmentManager;
 import de.maxbrassloud.moderationplus.features.punishment.ui.PunishmentMenu;
+import de.maxbrassloud.moderationplus.features.roles.command.RoleCommand;
+import de.maxbrassloud.moderationplus.features.roles.listener.RoleListener;
+import de.maxbrassloud.moderationplus.features.roles.service.RoleManager;
+import de.maxbrassloud.moderationplus.features.resourcepack.listener.ResourcePackListener;
+import de.maxbrassloud.moderationplus.features.resourcepack.service.ResourcePackManager;
 import de.maxbrassloud.moderationplus.features.skin.command.SkinCommand;
 import de.maxbrassloud.moderationplus.features.skin.command.SkinMessageCommand;
 import de.maxbrassloud.moderationplus.features.skin.listener.SkinAdvancementListener;
@@ -61,6 +66,7 @@ public final class ModerationPlusPlugin extends JavaPlugin {
     private ApiPanelAccessManager apiPanelAccessManager;
     private PacketEventsSkinBridge packetEventsSkinBridge;
     private SkinAliasPrivateMessageListener skinAliasPrivateMessageListener;
+    private ResourcePackManager resourcePackManager;
 
     @Override
     public void onEnable() {
@@ -70,6 +76,7 @@ public final class ModerationPlusPlugin extends JavaPlugin {
         // defaults (such as punishment escalation) are merged safely.
         getConfig().options().copyDefaults(true);
         saveConfig();
+        resourcePackManager = new ResourcePackManager(this);
         maintenanceBossBar = new MaintenanceBossBar(this);
         maintenanceManager = new MaintenanceManager(this);
         maintenanceManager.applyMotd();
@@ -94,6 +101,7 @@ public final class ModerationPlusPlugin extends JavaPlugin {
         apiPanelAccessManager = new ApiPanelAccessManager(this);
         restApiServer = new RestApiServer(this);
         restApiServer.start();
+        resourcePackManager.logConfigurationHint();
         getLogger().info("Moderation-Plus wurde aktiviert.");
     }
 
@@ -126,6 +134,7 @@ public final class ModerationPlusPlugin extends JavaPlugin {
         register("maintenance", new MaintenanceCommand(this));
         register("skin", new SkinCommand(this));
         register("apiuser", new ApiUserCommand(this));
+        register("role", new RoleCommand(this));
     }
 
     private void register(String name, org.bukkit.command.CommandExecutor executor) {
@@ -146,6 +155,8 @@ public final class ModerationPlusPlugin extends JavaPlugin {
         getServer().getPluginManager().registerEvents(skinAliasPrivateMessageListener, this);
         getServer().getPluginManager().registerEvents(new SkinJoinListener(this), this);
         getServer().getPluginManager().registerEvents(new MaintenanceMotdListener(this), this);
+        getServer().getPluginManager().registerEvents(new RoleListener(this), this);
+        getServer().getPluginManager().registerEvents(new ResourcePackListener(this), this);
         getServer().getPluginManager().registerEvents(punishmentMenu, this);
     }
 
@@ -160,6 +171,8 @@ public final class ModerationPlusPlugin extends JavaPlugin {
     public AdminModeManager getAdminModeManager() { return services.adminMode(); }
     public InventoryStoreManager getInventoryStoreManager() { return services.inventories(); }
     public ChatManager getChatManager() { return services.chat(); }
+    public RoleManager getRoleManager() { return services.roles(); }
+    public ResourcePackManager getResourcePackManager() { return resourcePackManager; }
     public ModeStatusBossBar getModeStatusBossBar() { return modeStatusBossBar; }
     public MaintenanceManager getMaintenanceManager() { return maintenanceManager; }
     public MaintenanceBossBar getMaintenanceBossBar() { return maintenanceBossBar; }
